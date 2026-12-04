@@ -1,12 +1,13 @@
 {
   "name": "foxshot",
-  "version": "1.4",
+  "version": "1.4.1",
   "private": true,
   "license": "MIT",
   "scripts": {
     "test": "node tests/smoke.mjs && node tests/popup-esc.mjs",
     "test:modal-browser": "node tests/modal-browser.mjs",
     "test:ui-browser": "node tests/ui-browser.mjs",
+    "test:long-footer-browser": "node tests/long-footer-browser.mjs",
     "test:render-e2e": "node tests/render-e2e.mjs"
   }
 }

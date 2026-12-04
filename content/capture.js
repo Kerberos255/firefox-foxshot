@@ -620,6 +620,7 @@
         border-radius:999px; background:var(--fx-accent); border:1.5px solid #ffffff;
         box-shadow:0 2px 8px rgba(249, 115, 22, 0.45);
       }
+      .handle.s.long-grip.at-bottom { bottom:2px; }
     `;
     shadow.append(style);
     if (modalShell) modalShell.append(host);
@@ -1008,7 +1009,7 @@
         placedAbove = true;
       } else {
         // Full-viewport selection: tuck inside the bottom-right corner.
-        top = Math.max(8, selection.y + selection.h - rect.height - 10);
+        top = Math.max(8, selection.y + selection.h - rect.height - (longSession ? 20 : 10));
         left = clamp(selection.x + selection.w - rect.width - 10, 8, Math.max(8, innerWidth - rect.width - 8));
         placedAbove = true;
       }
@@ -2380,34 +2381,123 @@
     throw new Error(t("capScrollJumpError", "页面滚动位置持续跳跃，为避免漏截已停止；请稍后重试"));
   }
 
-  function stickyIsPinned(style, rect) {
+  function stickyIsPinned(style, rect, scrollerBox = null) {
     if (style.position !== "sticky") return false;
     const top = style.top !== "auto" ? Number.parseFloat(style.top) : NaN;
     const bottom = style.bottom !== "auto" ? Number.parseFloat(style.bottom) : NaN;
-    if (Number.isFinite(top) && Math.abs(rect.top - top) <= 3) return true;
-    if (Number.isFinite(bottom) && Math.abs(innerHeight - rect.bottom - bottom) <= 3) return true;
+    if (Number.isFinite(top)) {
+      if (Math.abs(rect.top - top) <= 3) return true;
+      if (scrollerBox) {
+        if (Math.abs(rect.top - (scrollerBox.top + top)) <= 3) return true;
+        if (Math.abs(rect.top - (scrollerBox.top + scrollerBox.padTop + top)) <= 3) return true;
+      }
+    }
+    if (Number.isFinite(bottom)) {
+      if (Math.abs(innerHeight - rect.bottom - bottom) <= 3) return true;
+      if (scrollerBox) {
+        if (Math.abs(scrollerBox.bottom - rect.bottom - bottom) <= 3) return true;
+        if (Math.abs(scrollerBox.bottom - scrollerBox.padBottom - rect.bottom - bottom) <= 3) return true;
+      }
+    }
     return false;
   }
 
-  function visibleFloatingElements() {
+  function findNonScrollingOverlayOverScroller(stack, scroller) {
+    if (!scroller || scroller.root || !scroller.element) return null;
+    const scrollerEl = scroller.element;
+    let scrollerIdx = -1;
+    for (let i = 0; i < stack.length; i += 1) {
+      const node = stack[i];
+      if (node === scrollerEl || scrollerEl.contains(node)) {
+        scrollerIdx = i;
+        break;
+      }
+    }
+    if (scrollerIdx <= 0) return null;
+    const found = [];
+    for (let i = 0; i < scrollerIdx; i += 1) {
+      const leaf = stack[i];
+      if (!leaf || leaf === ui?.host || leaf?.dataset?.foxshotUi === "true") continue;
+      if (leaf === document.documentElement || leaf === document.body) continue;
+      if (scrollerEl.contains(leaf) || leaf.contains(scrollerEl)) continue;
+      let topMost = leaf;
+      let parent = leaf.parentElement;
+      while (parent && parent !== document.documentElement && parent !== document.body) {
+        if (parent === ui?.host || parent?.dataset?.foxshotUi === "true") break;
+        if (scrollerEl.contains(parent) || parent.contains(scrollerEl)) break;
+        topMost = parent;
+        parent = parent.parentElement;
+      }
+      const style = getComputedStyle(topMost);
+      if (style.visibility === "hidden" || Number.parseFloat(style.opacity) === 0) continue;
+      const rect = topMost.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) found.push(topMost);
+    }
+    return found.length ? found : null;
+  }
+
+  function visibleFloatingElements(scroller = null) {
     const result = [];
-    const seen = new Set();
+    const seenResult = new Set();
+    const seenFixed = new Set();
+    let scrollerBox = null;
+    if (scroller && !scroller.root) {
+      const r = scroller.getRect();
+      const sStyle = getComputedStyle(scroller.element);
+      scrollerBox = {
+        ...r,
+        padTop: Number.parseFloat(sStyle.paddingTop) || 0,
+        padBottom: Number.parseFloat(sStyle.paddingBottom) || 0
+      };
+    }
     const xs = [6, innerWidth * 0.2, innerWidth * 0.4, innerWidth * 0.6, innerWidth * 0.8, Math.max(6, innerWidth - 6)];
     const ys = [6, 28, 56, 96, innerHeight * 0.25, innerHeight * 0.5, innerHeight * 0.75, Math.max(6, innerHeight - 6)];
+    if (scrollerBox) {
+      xs.push(
+        scrollerBox.left + scrollerBox.w * 0.25,
+        scrollerBox.left + scrollerBox.w * 0.5,
+        scrollerBox.left + scrollerBox.w * 0.75
+      );
+      ys.push(
+        scrollerBox.top + 6,
+        scrollerBox.top + 28,
+        scrollerBox.top + scrollerBox.padTop + 8,
+        Math.max(scrollerBox.top + 6, scrollerBox.bottom - scrollerBox.padBottom - 8),
+        Math.max(scrollerBox.top + 6, scrollerBox.bottom - 28),
+        Math.max(scrollerBox.top + 2, scrollerBox.bottom - 6)
+      );
+    }
 
     for (const x of xs) {
       for (const y of ys) {
-        for (const leaf of document.elementsFromPoint(clamp(x, 0, innerWidth - 1), clamp(y, 0, innerHeight - 1))) {
+        const px = clamp(x, 0, innerWidth - 1);
+        const py = clamp(y, 0, innerHeight - 1);
+        const stack = document.elementsFromPoint(px, py);
+        if (scrollerBox && px >= scrollerBox.left && px <= scrollerBox.right && py >= scrollerBox.top && py <= scrollerBox.bottom) {
+          const overlays = findNonScrollingOverlayOverScroller(stack, scroller);
+          if (overlays) {
+            for (const overlay of overlays) {
+              if (!seenResult.has(overlay)) {
+                seenResult.add(overlay);
+                result.push(overlay);
+              }
+            }
+          }
+        }
+        for (const leaf of stack) {
           let element = leaf;
           while (element && element !== document.documentElement && element !== document.body) {
             if (element === ui?.host || element?.dataset?.foxshotUi === "true") break;
-            if (!seen.has(element)) {
-              seen.add(element);
+            if (!seenFixed.has(element)) {
+              seenFixed.add(element);
               const style = getComputedStyle(element);
               const rect = element.getBoundingClientRect();
               const visible = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
-              if (visible && (style.position === "fixed" || stickyIsPinned(style, rect))) {
-                result.push(element);
+              if (visible && (style.position === "fixed" || stickyIsPinned(style, rect, scrollerBox))) {
+                if (!seenResult.has(element)) {
+                  seenResult.add(element);
+                  result.push(element);
+                }
                 break;
               }
             }
@@ -2419,7 +2509,7 @@
     return result;
   }
 
-  function hideVisibleFloatingElements(saved) {
+  function hideVisibleFloatingElements(saved, scroller = null) {
     // Fixed overlays can be hidden safely because they do not participate in
     // document flow. A pinned sticky element is different: visibility:hidden
     // preserves its in-flow box, and when a capture seam lands while it is
@@ -2428,7 +2518,7 @@
     // the element stays in normal document flow and is captured exactly once.
     for (let pass = 0; pass < 4; pass += 1) {
       let changed = false;
-      for (const element of visibleFloatingElements()) {
+      for (const element of visibleFloatingElements(scroller)) {
         if (saved.has(element)) continue;
         const style = getComputedStyle(element);
         if (style.position === "sticky") {
@@ -2670,7 +2760,7 @@
           status.textContent = t("capCapturingProgress", "正在生成截图… $1%", pct);
         }
 
-        if (hideFloating) hideVisibleFloatingElements(floatingEntries);
+        if (hideFloating) hideVisibleFloatingElements(floatingEntries, scroller);
         const topBeforeCapture = scroller.getTop();
         const dataUrl = await captureVisibleWithoutUI(1);
         assertCaptureRunning(task);
@@ -2711,14 +2801,64 @@
         throw new Error(t("capIncompleteCoverage", "截图覆盖范围不完整，为避免生成缺内容的长图已停止"));
       }
 
+      // If the user explicitly extended past an inner scroller's bottom into a
+      // non-scrolling footer/composer, restore any hidden overlays and capture
+      // that tail strip at maxScroll so the bottom bar stitches seamlessly.
+      let tailCapture = null;
+      const requestedExtraBottom = !scroller.root ? Math.max(0, Number(options.extraBottom) || 0) : 0;
+      if (requestedExtraBottom > 0.5) {
+        const restoredElements = [...floatingEntries.keys()];
+        if (floatingEntries.size) {
+          restoreFloatingElements(floatingEntries);
+          floatingEntries.clear();
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+        const maxScroll = Math.max(0, scroller.getTotalHeight() - scroller.getViewportHeight());
+        if (scroller.getTop() < maxScroll - 0.5) await settleScroller(scroller, maxScroll);
+        assertCaptureRunning(task);
+        const tailRect = scroller.getRect();
+        const tailHeight = Math.min(requestedExtraBottom, Math.max(0, innerHeight - tailRect.bottom));
+        if (tailHeight > 0.5) {
+          let overlapAboveBottom = 0;
+          for (const el of restoredElements) {
+            if (!el?.isConnected) continue;
+            const r = el.getBoundingClientRect();
+            const overlapsHorizontal = r.right > screenX && r.left < screenX + width;
+            const sitsAtBottom = r.top > tailRect.top + tailRect.h * 0.5 && r.top < tailRect.bottom && r.bottom > tailRect.bottom - 2;
+            if (overlapsHorizontal && sitsAtBottom) {
+              overlapAboveBottom = Math.max(overlapAboveBottom, tailRect.bottom - Math.floor(r.top));
+            }
+          }
+          overlapAboveBottom = Math.min(overlapAboveBottom, targetHeight, Math.floor(tailRect.h * 0.45));
+          const tailDataUrl = await captureVisibleWithoutUI(1);
+          assertCaptureRunning(task);
+          const tailCropX = clamp(screenX, 0, Math.max(0, innerWidth - 1));
+          const tailCropWidth = Math.min(width, innerWidth - tailCropX);
+          const tailCropY = clamp(tailRect.bottom - overlapAboveBottom, 0, Math.max(0, innerHeight - 1));
+          const tailCropHeight = Math.min(overlapAboveBottom + tailHeight, innerHeight - tailCropY);
+          if (tailCropWidth > 0 && tailCropHeight > 0.5) {
+            tailCapture = {
+              dataUrl: tailDataUrl,
+              cropX: tailCropX,
+              cropY: tailCropY,
+              cropWidth: tailCropWidth,
+              cropHeight: tailCropHeight,
+              overlapAboveBottom,
+              tailHeight
+            };
+          }
+        }
+      }
+
       const placedFrames = await calibrateFramePlacements(frames, scale, task);
       assertCaptureRunning(task);
-      const calibratedUsedHeight = Math.max(...placedFrames.map((frame) => frame.outY + frame.cropHeight));
       const outputWidth = Math.max(1, Math.round(placedFrames[0].cropWidth * scale));
       // Visual registration may move a frame a few pixels, but the user's
       // requested range is authoritative. Keep the final bitmap exactly that
       // tall and let the canvas clip any calibration guard pixels.
-      const outputHeight = Math.max(1, Math.round(targetHeight * scale));
+      const scrollOutputHeight = Math.max(1, Math.round(targetHeight * scale));
+      const tailOutputHeight = tailCapture ? Math.round(tailCapture.tailHeight * scale) : 0;
+      const outputHeight = scrollOutputHeight + tailOutputHeight;
       if (outputHeight > MAX_OUTPUT_HEIGHT || outputWidth > 32000) {
         throw new Error(t("capOutputTooLarge", "截图超过单张图片安全尺寸，请缩短范围后重试"));
       }
@@ -2740,6 +2880,23 @@
           Math.round(frame.outY * scale),
           Math.round(frame.cropWidth * scale),
           Math.round(frame.cropHeight * scale)
+        );
+      }
+      if (tailCapture) {
+        assertCaptureRunning(task);
+        const tailImage = await loadImage(tailCapture.dataUrl);
+        assertCaptureRunning(task);
+        const destY = scrollOutputHeight - Math.round(tailCapture.overlapAboveBottom * scale);
+        ctx.drawImage(
+          tailImage,
+          tailCapture.cropX * scale,
+          tailCapture.cropY * scale,
+          tailCapture.cropWidth * scale,
+          tailCapture.cropHeight * scale,
+          0,
+          destY,
+          Math.round(tailCapture.cropWidth * scale),
+          Math.round(tailCapture.cropHeight * scale)
         );
       }
       assertCaptureRunning(task);
@@ -2860,6 +3017,17 @@
     }
   }
 
+  function longMaxExtraBottom(session) {
+    if (!session || session.scroller.root) return 0;
+    return Math.max(0, innerHeight - session.scroller.getRect().bottom);
+  }
+
+  function longIsAtBottom(session) {
+    if (!session) return false;
+    const maxScroll = Math.max(0, session.scroller.getTotalHeight() - session.scroller.getViewportHeight());
+    return session.scroller.getTop() >= maxScroll - 1;
+  }
+
   function longContentYFromScreen(session, screenY) {
     const rect = session.scroller.getRect();
     const y = clamp(screenY, rect.top, rect.bottom);
@@ -2884,11 +3052,18 @@
     const s = longSession;
     if (!s || !ui?.selectionEl) return;
     const rect = s.scroller.getRect();
+    const maxExtra = longMaxExtraBottom(s);
+    if (s.extraBottom > 0) {
+      if (!longIsAtBottom(s) || maxExtra <= 0) s.extraBottom = 0;
+      else s.extraBottom = Math.min(s.extraBottom, maxExtra);
+    }
     const topScreen = longScreenYFromContent(s, s.startContentY);
-    const bottomScreen = longScreenYFromContent(s, s.endContentY);
+    const bottomScreen = longScreenYFromContent(s, s.endContentY) + (s.extraBottom || 0);
+    const maxVisibleBottom = s.extraBottom > 0 ? innerHeight : rect.bottom;
     const visibleTop = clamp(topScreen, rect.top, rect.bottom);
-    const visibleBottom = clamp(bottomScreen, rect.top, rect.bottom);
+    const visibleBottom = clamp(bottomScreen, rect.top, maxVisibleBottom);
     const visibleHeight = Math.max(1, visibleBottom - visibleTop);
+    const totalSelectedHeight = Math.round((s.endContentY - s.startContentY) + (s.extraBottom || 0));
 
     selection = { x: s.screenX, y: visibleTop, w: s.width, h: visibleHeight };
     Object.assign(ui.selectionEl.style, {
@@ -2897,18 +3072,21 @@
       width: `${s.width}px`,
       height: `${visibleHeight}px`,
       borderTopColor: topScreen < rect.top - 0.5 ? "transparent" : "var(--fx-accent)",
-      borderBottomColor: bottomScreen > rect.bottom + 0.5 ? "transparent" : "var(--fx-accent)"
+      borderBottomColor: bottomScreen > maxVisibleBottom + 0.5 ? "transparent" : "var(--fx-accent)"
     });
     if (ui.sizeLabel) {
-      ui.sizeLabel.textContent = `${Math.round(s.width)} × ${Math.round(s.endContentY - s.startContentY)}`;
+      ui.sizeLabel.textContent = `${Math.round(s.width)} × ${totalSelectedHeight}`;
       ui.sizeLabel.style.display = topScreen >= rect.top - 1 ? "block" : "none";
       ui.sizeLabel.classList.toggle("inside", visibleTop < 34);
     }
 
     for (const handle of ui.selectionEl.querySelectorAll(".handle")) {
-      const show = handle.dataset.handle === "s" && bottomScreen >= rect.top && bottomScreen <= rect.bottom;
+      const show = handle.dataset.handle === "s" && bottomScreen >= rect.top && bottomScreen <= maxVisibleBottom + 0.5;
       handle.style.display = show ? "block" : "none";
-      if (show) handle.classList.add("long-grip");
+      if (show) {
+        handle.classList.add("long-grip");
+        handle.classList.toggle("at-bottom", visibleBottom >= innerHeight - 6);
+      }
     }
 
     if (s.originBadge) {
@@ -2921,7 +3099,7 @@
       }
     }
     if (s.status && !s.capturing) {
-      s.status.textContent = t("capRangeHeight", "范围高度 $1 px · 拖住下边缘继续向下", Math.round(s.endContentY - s.startContentY));
+      s.status.textContent = t("capRangeHeight", "范围高度 $1 px · 拖住下边缘继续向下", totalSelectedHeight);
     }
     positionLongToolbar();
   }
@@ -2929,8 +3107,17 @@
   function updateLongEndFromPointer() {
     const s = longSession;
     if (!s?.extending || !s.pointer) return;
-    const next = longContentYFromScreen(s, s.pointer.y);
-    s.endContentY = clamp(Math.max(s.startContentY + MIN_SELECTION, next), s.startContentY + MIN_SELECTION, s.scroller.getTotalHeight());
+    const rect = s.scroller.getRect();
+    const totalHeight = s.scroller.getTotalHeight();
+    const maxExtra = longMaxExtraBottom(s);
+    if (maxExtra > 0 && s.pointer.y > rect.bottom && longIsAtBottom(s)) {
+      s.endContentY = Math.max(s.startContentY + MIN_SELECTION, totalHeight);
+      s.extraBottom = clamp(s.pointer.y - rect.bottom, 0, maxExtra);
+    } else {
+      s.extraBottom = 0;
+      const next = longContentYFromScreen(s, s.pointer.y);
+      s.endContentY = clamp(Math.max(s.startContentY + MIN_SELECTION, next), s.startContentY + MIN_SELECTION, totalHeight);
+    }
     renderLongRange();
   }
 
@@ -2950,10 +3137,17 @@
       if (distanceIntoEdge > 0) {
         const maxScroll = Math.max(0, s.scroller.getTotalHeight() - s.scroller.getViewportHeight());
         const before = s.scroller.getTop();
-        const strength = clamp(distanceIntoEdge / threshold, 0, 1.4);
-        const delta = Math.max(4, Math.round(5 + 26 * strength));
-        s.scroller.setTop(Math.min(maxScroll, before + delta));
-        if (s.scroller.getTop() > before + 0.1) updateLongEndFromPointer();
+        if (before < maxScroll - 0.5) {
+          const strength = clamp(distanceIntoEdge / threshold, 0, 1.4);
+          const delta = Math.max(4, Math.round(5 + 26 * strength));
+          s.scroller.setTop(Math.min(maxScroll, before + delta));
+          if (s.scroller.getTop() > before + 0.1 || s.scroller.getTop() >= maxScroll - 1) {
+            updateLongEndFromPointer();
+          }
+        } else if (s.pointer.y > rect.bottom && longMaxExtraBottom(s) > 0) {
+          const desiredExtra = clamp(s.pointer.y - rect.bottom, 0, longMaxExtraBottom(s));
+          if (Math.abs(desiredExtra - (s.extraBottom || 0)) > 0.5) updateLongEndFromPointer();
+        }
       }
       s.autoScrollRaf = requestAnimationFrame(tick);
     };
@@ -3011,7 +3205,7 @@
     s.capturing = true;
     stopLongAutoScroll();
     s.scroller.eventTarget.removeEventListener("scroll", s.onScroll, true);
-    const rangeHeight = Math.max(1, s.endContentY - s.startContentY);
+    const rangeHeight = Math.max(1, s.endContentY - s.startContentY) + Math.max(0, s.extraBottom || 0);
     const task = { cancelled: false };
     currentCapture = task;
     try {
@@ -3026,6 +3220,7 @@
       const dataUrl = await captureScrollerRange(s.scroller, {
         start: s.startContentY,
         end: s.endContentY,
+        extraBottom: s.extraBottom || 0,
         screenX: s.screenX,
         width: s.width,
         status: s.status,
@@ -3089,8 +3284,15 @@
     const originTop = scroller.getTop();
     const scrollControls = rememberCaptureScrollControls(scroller);
     applyCaptureScrollControls(scrollControls);
-    const startContentY = clamp(originTop + (startScreenY - rect.top), 0, scroller.getTotalHeight());
-    const endContentY = clamp(originTop + (endScreenY - rect.top), startContentY + MIN_SELECTION, scroller.getTotalHeight());
+    const totalHeight = scroller.getTotalHeight();
+    const maxScroll = Math.max(0, totalHeight - scroller.getViewportHeight());
+    const startContentY = clamp(originTop + (startScreenY - rect.top), 0, totalHeight);
+    let endContentY = clamp(originTop + (endScreenY - rect.top), startContentY + MIN_SELECTION, totalHeight);
+    let extraBottom = 0;
+    if (!scroller.root && originTop >= maxScroll - 1 && selection.y + selection.h > rect.bottom) {
+      endContentY = Math.max(startContentY + MIN_SELECTION, totalHeight);
+      extraBottom = clamp((selection.y + selection.h) - rect.bottom, 0, Math.max(0, innerHeight - rect.bottom));
+    }
 
     const originBadge = make("div", "long-origin", t("capOriginLocked", "↑ 起点已锁定"));
     originBadge.style.display = "none";
@@ -3103,6 +3305,7 @@
       documentX: scroller.root ? scrollX + screenX : screenX,
       startContentY,
       endContentY,
+      extraBottom,
       originTop,
       originWindowX: scrollX,
       originWindowY: scrollY,
@@ -3191,6 +3394,23 @@
     });
     stage.addEventListener("contextmenu", (event) => event.preventDefault());
   }
+
+  window.addEventListener("wheel", (event) => {
+    if (!longSession || longSession.capturing) return;
+    const s = longSession;
+    const maxScroll = Math.max(0, s.scroller.getTotalHeight() - s.scroller.getViewportHeight());
+    if (maxScroll <= 0) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? s.scroller.getViewportHeight() : 1;
+    const before = s.scroller.getTop();
+    const nextTop = clamp(before + event.deltaY * unit, 0, maxScroll);
+    s.scroller.setTop(nextTop);
+    if (Math.abs(s.scroller.getTop() - before) > 0.1) {
+      if (!longIsAtBottom(s)) s.extraBottom = 0;
+      if (s.extending) updateLongEndFromPointer();
+      else renderLongRange();
+    }
+  }, { passive: false, capture: true });
 
   browser.runtime.onMessage.addListener((message) => {
     if (message?.type === "foxshot.ping") return Promise.resolve({ok:true});
