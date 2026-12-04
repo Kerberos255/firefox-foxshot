@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.version, "1.4");
+assert.equal(manifest.version, "1.4.1");
 assert.equal(manifest.name, "__MSG_extensionName__");
 assert.ok(manifest.permissions.includes("activeTab"));
 assert.ok(manifest.permissions.includes("scripting"));
@@ -105,5 +105,8 @@ assert.ok(!captureSource.includes("window.prompt("), "native window.prompt shoul
 assert.match(captureSource, /buildMosaicCacheFromImage/, "real-time pixel mosaic cache missing");
 assert.match(captureSource, /paintMosaicPoints/, "real-time incremental mosaic painter missing");
 assert.ok(!captureSource.includes('rgba(255,255,255,.72)'), "legacy low-contrast white mosaic preview stroke should be removed");
+assert.match(captureSource, /longMaxExtraBottom/, "inner-scroller bottom extension helper missing");
+assert.match(captureSource, /findNonScrollingOverlayOverScroller/, "inner-scroller sibling overlay detector missing");
+assert.match(captureSource, /addEventListener\("wheel"/, "long-capture wheel forwarding listener missing");
 
 console.log("FoxShot smoke checks passed");

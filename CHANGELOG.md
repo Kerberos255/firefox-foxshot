@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+
+- Allow scrolling screenshots to continue dragging past the bottom of an inner scroll container once it reaches the end, seamlessly capturing non-scrolling bottom input bars and footers in the stitched PNG.
+- Keep the bottom long-capture handle and floating toolbar accessible when the selection reaches the bottom edge of the viewport, and forward mouse-wheel scrolling to the active scroll container during range selection.
+- Improve floating-overlay suppression inside nested scroll containers: detect `position: sticky` bars pinned to an inner container's padded content box and hide non-scrolling sibling overlays painted above the scroll container during mid-capture frames without affecting ordinary page content.
+- Add end-to-end browser regression tests for inner-scroller bottom extension, non-scrolling footer stitching, wheel forwarding, and inner sticky footers.
+
 ## 1.4
 
 - Redesign the region-capture, scrolling-capture, and preview annotation toolbars with frosted glass surfaces, uniform linear SVG icons (including a floppy-disk save icon), a FoxShot orange accent, and an on-demand secondary attribute bar for stroke/text size and curated color swatches.

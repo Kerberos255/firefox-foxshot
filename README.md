@@ -52,7 +52,7 @@ Requires Python 3:
 python tools/build.py
 ```
 
-Output: `dist/foxshot-1.4.xpi` (unsigned; AMO signing is required for normal permanent installation on Firefox Release).
+Output: `dist/foxshot-1.4.1.xpi` (unsigned; AMO signing is required for normal permanent installation on Firefox Release).
 
 ## Current boundaries
 
