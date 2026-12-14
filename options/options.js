@@ -1,9 +1,26 @@
 /* SPDX-License-Identifier: MIT */
 "use strict";
 
+const uiLang = browser.i18n?.getUILanguage?.();
+if (uiLang) document.documentElement.lang = uiLang;
+
 for (const node of document.querySelectorAll("[data-i18n]")) {
   const text = browser.i18n.getMessage(node.dataset.i18n);
   if (text) node.textContent = text;
+}
+
+const pageTitle = browser.i18n.getMessage("optionsTitle");
+if (pageTitle) document.title = pageTitle;
+
+if (/\bMac/i.test(navigator.platform || navigator.userAgent || "")) {
+  for (const mod of document.querySelectorAll(".kbd-mod")) mod.textContent = "⌘";
+}
+
+const versionBadge = document.getElementById("app-version");
+const manifestVersion = browser.runtime?.getManifest?.()?.version;
+if (versionBadge && manifestVersion) {
+  versionBadge.textContent = `v${manifestVersion}`;
+  versionBadge.hidden = false;
 }
 
 const COMMAND = "capture-region";
@@ -11,13 +28,26 @@ const DEFAULT_SHORTCUT = "Alt+Shift+A";
 const input = document.getElementById("shortcut");
 const saveButton = document.getElementById("save");
 const status = document.getElementById("status");
+const saveToast = document.getElementById("save-toast");
 const hideFloatingInput = document.getElementById("hideFloatingElements");
 const themeSwitcher = document.getElementById("theme-switcher");
 const themeButtons = [...document.querySelectorAll("#theme-switcher button[data-theme-value]")];
 let savedShortcut = "";
+let toastTimer = null;
 
 const themeLabel = browser.i18n.getMessage("themeLabel");
 if (themeSwitcher && themeLabel) themeSwitcher.setAttribute("aria-label", themeLabel);
+
+function flashSavedToast() {
+  if (!saveToast) return;
+  saveToast.classList.add("is-visible");
+  saveToast.setAttribute("aria-hidden", "false");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    saveToast.classList.remove("is-visible");
+    saveToast.setAttribute("aria-hidden", "true");
+  }, 1800);
+}
 
 function syncSaveState() {
   if (!saveButton || !input) return;
@@ -42,6 +72,15 @@ function applyThemePreference(theme) {
   }
 }
 
+async function selectTheme(theme) {
+  const next = normalizeTheme(theme);
+  const current = normalizeTheme(document.documentElement.dataset.theme);
+  if (next === current) return;
+  applyThemePreference(next);
+  await browser.storage.local.set({ uiTheme: next });
+  flashSavedToast();
+}
+
 async function loadCaptureSettings() {
   const settings = await browser.storage.local.get({
     hideFloatingElements: true,
@@ -53,18 +92,32 @@ async function loadCaptureSettings() {
 
 hideFloatingInput?.addEventListener("change", async () => {
   await browser.storage.local.set({ hideFloatingElements: hideFloatingInput.checked });
+  flashSavedToast();
 });
 
 for (const btn of themeButtons) {
-  btn.addEventListener("click", async () => {
-    const next = normalizeTheme(btn.dataset.themeValue);
-    applyThemePreference(next);
-    await browser.storage.local.set({ uiTheme: next });
+  btn.addEventListener("click", () => {
+    void selectTheme(btn.dataset.themeValue);
   });
 }
 
+themeSwitcher?.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const currentIdx = themeButtons.findIndex((btn) => btn === document.activeElement);
+  if (currentIdx < 0) return;
+  event.preventDefault();
+  const delta = event.key === "ArrowRight" ? 1 : -1;
+  const nextBtn = themeButtons[(currentIdx + delta + themeButtons.length) % themeButtons.length];
+  nextBtn.focus();
+  void selectTheme(nextBtn.dataset.themeValue);
+});
+
 browser.storage?.onChanged?.addListener?.((changes, area) => {
-  if (area === "local" && changes.uiTheme) applyThemePreference(changes.uiTheme.newValue);
+  if (area !== "local") return;
+  if (changes.uiTheme) applyThemePreference(changes.uiTheme.newValue);
+  if (changes.hideFloatingElements && hideFloatingInput) {
+    hideFloatingInput.checked = changes.hideFloatingElements.newValue !== false;
+  }
 });
 
 function setStatus(text, error = false) {
@@ -145,6 +198,7 @@ saveButton.addEventListener("click", async () => {
       setStatus(browser.i18n.getMessage("shortcutConflict"), true);
     } else {
       setStatus(browser.i18n.getMessage("shortcutSaved"));
+      flashSavedToast();
     }
   } catch (error) {
     setStatus(`${browser.i18n.getMessage("shortcutSaveFailed")} ${error?.message || error}`, true);
@@ -170,7 +224,10 @@ document.getElementById("reset").addEventListener("click", async () => {
     await browser.storage.local.set({ shortcutInitialized: true, shortcutDefaultVersion: 2 });
     const actual = await loadShortcut();
     if (!actual) setStatus(browser.i18n.getMessage("shortcutConflict"), true);
-    else setStatus(browser.i18n.getMessage("shortcutReset"));
+    else {
+      setStatus(browser.i18n.getMessage("shortcutReset"));
+      flashSavedToast();
+    }
   } catch (error) {
     setStatus(`${browser.i18n.getMessage("shortcutSaveFailed")} ${error?.message || error}`, true);
   }

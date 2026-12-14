@@ -219,6 +219,6 @@ try {
   ws?.close();
   child.kill();
   server.close();
-  await sleep(100);
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  await sleep(150);
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); } catch {}
 }

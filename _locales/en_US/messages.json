@@ -39,7 +39,7 @@
     "message": "Reset default"
   },
   "shortcutHint": {
-    "message": "Click the field and press a new shortcut"
+    "message": "Click the field and press a shortcut"
   },
   "pressShortcut": {
     "message": "Press the new shortcut…"
@@ -279,7 +279,7 @@
     "message": "Appearance"
   },
   "themeHint": {
-    "message": "Applies to the popup, capture toolbar, and preview"
+    "message": "Popup, toolbar, preview, and settings"
   },
   "themeSystem": {
     "message": "System"
@@ -289,6 +289,33 @@
   },
   "themeDark": {
     "message": "Dark"
+  },
+  "optionsTitle": {
+    "message": "FoxShot · Settings"
+  },
+  "optionsSubtitle": {
+    "message": "Preferences & shortcuts"
+  },
+  "settingsSaved": {
+    "message": "Saved"
+  },
+  "captureShortcutsTitle": {
+    "message": "In-capture shortcuts"
+  },
+  "tipCopy": {
+    "message": "Copy capture"
+  },
+  "tipSave": {
+    "message": "Save PNG"
+  },
+  "tipUndoRedo": {
+    "message": "Undo / Redo"
+  },
+  "tipCancel": {
+    "message": "Cancel"
+  },
+  "privacyNote": {
+    "message": "All captures and annotations stay local on your device."
   },
   "capSizeSmall": {
     "message": "Thin"

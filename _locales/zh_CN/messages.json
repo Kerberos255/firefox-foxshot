@@ -279,7 +279,7 @@
     "message": "界面主题"
   },
   "themeHint": {
-    "message": "应用于弹窗、截图工具栏与预览页"
+    "message": "应用于弹窗、工具栏、预览与设置页"
   },
   "themeSystem": {
     "message": "跟随系统"
@@ -289,6 +289,33 @@
   },
   "themeDark": {
     "message": "深色"
+  },
+  "optionsTitle": {
+    "message": "FoxShot · 设置"
+  },
+  "optionsSubtitle": {
+    "message": "偏好与快捷键"
+  },
+  "settingsSaved": {
+    "message": "已保存"
+  },
+  "captureShortcutsTitle": {
+    "message": "截图内快捷按键"
+  },
+  "tipCopy": {
+    "message": "复制截图"
+  },
+  "tipSave": {
+    "message": "保存 PNG"
+  },
+  "tipUndoRedo": {
+    "message": "撤销 / 重做"
+  },
+  "tipCancel": {
+    "message": "取消截图"
+  },
+  "privacyNote": {
+    "message": "所有截图与标注均在本地完成，不上传任何数据"
   },
   "capSizeSmall": {
     "message": "细"

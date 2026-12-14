@@ -58,8 +58,9 @@ try {
   const stub = `
     window.__calls = []; window.close = () => { window.__calls.push('close') }; window.__storage = {hideFloatingElements:true, uiTheme:'system'};
     window.__shortcut = 'Ctrl+Alt+S'; window.__resolveStart = null;
+    window.__storageListeners = [];
     window.browser = {
-      i18n:{getMessage:id=>({settings:'Settings',pressShortcut:'Press shortcut',themeLabel:'Theme'})[id]||''},
+      i18n:{getMessage:id=>({settings:'Settings',pressShortcut:'Press shortcut',themeLabel:'Theme',optionsTitle:'FoxShot · Settings'})[id]||'',getUILanguage:()=>'en-US'},
       commands:{
         getAll:async()=>[{name:'capture-region',shortcut:window.__shortcut}],
         update:async({shortcut})=>{window.__shortcut=shortcut;window.__calls.push('shortcut:'+shortcut)},
@@ -70,8 +71,11 @@ try {
         window.__calls.push(type+':'+(mode||''));
         if(type==='foxshot.startMode')return new Promise(resolve=>{window.__resolveStart=resolve});
         return {ok:true};
-      },openOptionsPage:async()=>{window.__calls.push('options')}},
-      storage:{local:{get:async defaults=>({...defaults,...window.__storage}),set:async data=>{Object.assign(window.__storage,data);window.__calls.push('store')}}}
+      },openOptionsPage:async()=>{window.__calls.push('options')},getManifest:()=>({version:'1.4.3'})},
+      storage:{
+        local:{get:async defaults=>({...defaults,...window.__storage}),set:async data=>{Object.assign(window.__storage,data);window.__calls.push('store')}},
+        onChanged:{addListener:fn=>{window.__storageListeners.push(fn)}}
+      }
     };
   `;
   await cdp('Page.addScriptToEvaluateOnNewDocument',{source:stub});
@@ -123,20 +127,41 @@ try {
     const rows=await evaluate("Array.from(document.querySelectorAll('.setting-row')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.left,r.right]})");
     assert.equal(rows.length,3);
     assert.ok(rows.every(([width,left,right])=>width>=280&&left>=0&&right<=950));
-    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),'rgba(0, 0, 0, 0)');
-    assert.ok(await evaluate(`(() => {
-      const bg = getComputedStyle(document.querySelector(".settings-card")).backgroundColor;
-      return ${dark} ? bg.startsWith("rgba(255, 255, 255, 0.04") : bg === "rgb(255, 255, 255)";
-    })()`));
+    assert.equal(await evaluate("document.documentElement.lang"),'en-US');
+    assert.equal(await evaluate("document.title"),'FoxShot · Settings');
+    assert.equal(await evaluate("document.querySelector('#app-version').textContent"),'v1.4.3');
+    assert.equal(await evaluate("document.querySelectorAll('.tip-item').length"),4);
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),dark?'rgb(17, 18, 23)':'rgb(246, 247, 249)');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),dark?'rgb(24, 26, 33)':'rgb(255, 255, 255)');
     await shot('options-'+(dark?'dark':'light'));
+    // Clicking already-active theme option must be a no-op (no toast, no storage write)
+    const storesBeforeNoop = await evaluate("window.__calls.filter(x=>x==='store').length");
+    await evaluate("document.querySelector('[data-theme-value=\"system\"]').click()");
+    assert.equal(await evaluate("window.__calls.filter(x=>x==='store').length"),storesBeforeNoop);
+    assert.equal(await evaluate("document.querySelector('#save-toast').classList.contains('is-visible')"),false);
+    // ArrowRight on focused radiogroup button moves focus and switches theme
+    await evaluate("const b=document.querySelector('[data-theme-value=\"system\"]');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}))");
+    await until(async()=>await evaluate("window.__storage.uiTheme==='light'"));
+    assert.equal(await evaluate("document.activeElement.dataset.themeValue"),'light');
+    assert.equal(await evaluate('document.documentElement.dataset.theme'),'light');
+    // Click opposite theme and verify instant full-page theme switch + saved toast
     const opposite = dark ? 'light' : 'dark';
-    await evaluate(`document.querySelector('[data-theme-value="${opposite}"]').click()`);
-    await until(async()=>await evaluate(`window.__storage.uiTheme==='${opposite}'`));
+    if (opposite !== 'light') {
+      await evaluate(`document.querySelector('[data-theme-value="${opposite}"]').click()`);
+      await until(async()=>await evaluate(`window.__storage.uiTheme==='${opposite}'`));
+    }
     assert.equal(await evaluate('document.documentElement.dataset.theme'),opposite);
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),opposite==='dark'?'rgb(35, 34, 43)':'rgb(255, 255, 255)');
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),opposite==='dark'?'rgb(17, 18, 23)':'rgb(246, 247, 249)');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),opposite==='dark'?'rgb(24, 26, 33)':'rgb(255, 255, 255)');
+    assert.equal(await evaluate("document.querySelector('#save-toast').classList.contains('is-visible')"),true);
     await evaluate("document.querySelector('[data-theme-value=\"system\"]').click()");
     await until(async()=>await evaluate("window.__storage.uiTheme==='system'"));
     assert.equal(await evaluate('document.documentElement.dataset.theme'),undefined);
+    await evaluate("document.querySelector('#hideFloatingElements').click()");
+    await until(async()=>await evaluate('window.__storage.hideFloatingElements===false'));
+    // Cross-tab storage sync restores toggle state
+    await evaluate("for(const fn of window.__storageListeners) fn({hideFloatingElements:{newValue:true}},'local')");
+    assert.equal(await evaluate("document.querySelector('#hideFloatingElements').checked"),true);
     await evaluate("document.querySelector('#hideFloatingElements').click()");
     await until(async()=>await evaluate('window.__storage.hideFloatingElements===false'));
     assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),false);
@@ -386,6 +411,6 @@ try {
   }
   console.log('FoxShot UI browser regression passed');
 }finally{
-  ws?.close();child.kill();server.close();await sleep(120);
-  fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:150});
+  ws?.close();child.kill();server.close();await sleep(150);
+  try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:150})}catch{}
 }
