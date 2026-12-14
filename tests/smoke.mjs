@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.version, "1.4.2");
+assert.equal(manifest.version, "1.4.3");
 assert.equal(manifest.name, "__MSG_extensionName__");
 assert.ok(manifest.permissions.includes("activeTab"));
 assert.ok(manifest.permissions.includes("scripting"));
@@ -18,6 +18,7 @@ assert.ok(!manifest.permissions.includes("<all_urls>"));
 assert.ok(!manifest.permissions.includes("tabs"));
 assert.equal(manifest.commands["capture-region"].suggested_key.default, "Alt+Shift+A");
 assert.equal(manifest.options_ui.page, "options/options.html");
+assert.equal(manifest.options_ui.open_in_tab, true);
 
 for (const file of [
   "background.js",

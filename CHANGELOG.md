@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3
+
+- Open FoxShot Settings in a dedicated standalone tab (`open_in_tab: true`) instead of embedding inside Firefox `about:addons`, eliminating the forced dark canvas frame behind transparent embedded options pages and enabling instant full-page light/dark theme switching.
+- Redesign the standalone Settings tab with an optically centered layout, FoxShot brand header with live version badge and subtle save confirmation, minimalist row icons, keyboard arrow-key navigation for the theme switcher, cross-tab setting sync, a compact 2×2 in-capture shortcut reference card (with automatic `⌘` keycaps on macOS), and a local-only privacy footer.
+
 ## 1.4.2
 
 - Redesign the embedded Settings page into a single compact, native-blending card for Firefox `about:addons`, removing the duplicate header and verbose descriptions, showing a high-contrast Save highlight only when the shortcut changes, and moving the Firefox shortcut manager entry to a secondary link.
