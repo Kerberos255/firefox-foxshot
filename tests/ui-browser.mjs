@@ -120,25 +120,32 @@ try {
 
     await load('/options/options.html',dark);
     await until(async()=>await evaluate("document.querySelector('#hideFloatingElements').checked"));
-    const bounds=await evaluate("Array.from(document.querySelectorAll('.card')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.left,r.right]})");
-    assert.equal(bounds.length,3);
-    assert.ok(bounds.every(([width,left,right])=>width>=280&&left>=0&&right<=950));
-    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),dark?'rgb(15, 15, 19)':'rgb(248, 250, 252)');
+    const rows=await evaluate("Array.from(document.querySelectorAll('.setting-row')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.left,r.right]})");
+    assert.equal(rows.length,3);
+    assert.ok(rows.every(([width,left,right])=>width>=280&&left>=0&&right<=950));
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),'rgba(0, 0, 0, 0)');
+    assert.ok(await evaluate(`(() => {
+      const bg = getComputedStyle(document.querySelector(".settings-card")).backgroundColor;
+      return ${dark} ? bg.startsWith("rgba(255, 255, 255, 0.04") : bg === "rgb(255, 255, 255)";
+    })()`));
     await shot('options-'+(dark?'dark':'light'));
     const opposite = dark ? 'light' : 'dark';
     await evaluate(`document.querySelector('[data-theme-value="${opposite}"]').click()`);
     await until(async()=>await evaluate(`window.__storage.uiTheme==='${opposite}'`));
     assert.equal(await evaluate('document.documentElement.dataset.theme'),opposite);
-    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),opposite==='dark'?'rgb(15, 15, 19)':'rgb(248, 250, 252)');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),opposite==='dark'?'rgb(35, 34, 43)':'rgb(255, 255, 255)');
     await evaluate("document.querySelector('[data-theme-value=\"system\"]').click()");
     await until(async()=>await evaluate("window.__storage.uiTheme==='system'"));
     assert.equal(await evaluate('document.documentElement.dataset.theme'),undefined);
     await evaluate("document.querySelector('#hideFloatingElements').click()");
     await until(async()=>await evaluate('window.__storage.hideFloatingElements===false'));
+    assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),false);
     await evaluate("document.querySelector('#shortcut').focus();document.querySelector('#shortcut').dispatchEvent(new KeyboardEvent('keydown',{key:'K',code:'KeyK',ctrlKey:true,altKey:true,bubbles:true,cancelable:true}))");
     assert.equal(await evaluate("document.querySelector('#shortcut').value"),'Ctrl+Alt+K');
+    assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),true);
     await evaluate("document.querySelector('#save').click()");
     await until(async()=>await evaluate("window.__shortcut==='Ctrl+Alt+K'"));
+    assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),false);
     await evaluate("document.querySelector('#reset').click()");
     await until(async()=>await evaluate("window.__shortcut==='Alt+Shift+A'"));
     await evaluate("document.querySelector('#manage-shortcuts').click()");
@@ -150,7 +157,7 @@ try {
   // Verify live capture.js toolbar, secondary attribute sub-bar, inline text editor,
   // theme overrides, and result preview header in both light and dark modes.
   const captureFixture = `<!doctype html><html><head><meta charset="utf-8"><style>
-    body { margin:0; padding:32px; min-height:100vh; font:14px/1.6 system-ui,sans-serif;
+    body { margin:0; padding:32px; min-height:1100px; font:14px/1.6 system-ui,sans-serif;
       background:linear-gradient(135deg,#f8fafc,#e2e8f0); color:#0f172a; }
     .demo-card { max-width:560px; margin:20px auto; background:#fff; border-radius:16px;
       padding:24px 28px; box-shadow:0 12px 32px rgba(15,23,42,.08); border:1px solid rgba(15,23,42,.08); }
@@ -167,6 +174,7 @@ try {
     <script>
       window.__listeners = [];
       window.__copied = 0;
+      window.__downloaded = 0;
       window.__promptCalls = 0;
       window.__capSeq = 0;
       window.__capPending = {};
@@ -179,6 +187,7 @@ try {
           return new Promise(resolve => { window.__capPending[id] = resolve; window.foxshotUiCapture(id); });
         }
         if (msg.type === 'foxshot.copyImage') { window.__copied++; return true; }
+        if (msg.type === 'foxshot.download') { window.__downloaded++; return true; }
         return true;
       };
       window.__dispatch = async (msg) => { for (const fn of window.__listeners) await fn(msg); };
@@ -222,6 +231,11 @@ try {
     await mouse('mouseReleased', 750, 265, false);
     await until(async () => await evaluate("Boolean(document.querySelector('[data-foxshot-ui]')?.shadowRoot?.querySelector('.toolbar'))"));
 
+    // Wheel during region capture must not scroll the underlying page
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 480, y: 160, deltaX: 0, deltaY: 240 });
+    await sleep(60);
+    assert.equal(await evaluate('window.scrollY'), 0, 'wheel must be frozen during region capture');
+
     // No native form inputs in toolbar
     assert.equal(await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelectorAll('.toolbar input, .toolbar select').length"), 0);
     // Secondary sub-bar starts hidden
@@ -238,6 +252,12 @@ try {
     await sleep(60);
     await shot('capture-region-' + theme);
 
+    // Accidental click outside selection must preserve existing annotations
+    await mouse('mouseMoved', 40, 40, false);
+    await mouse('mousePressed', 40, 40, true);
+    await mouse('mouseReleased', 40, 40, false);
+    assert.equal(await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelectorAll('.draw-layer path').length"), 1, 'outside click must not wipe existing annotations');
+
     // Mosaic hides color swatches and renders real pixelated blocks live on .mosaic-layer
     await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('button[data-tool=\"mosaic\"]').click()");
     assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('.sub-colors')).display"), 'none');
@@ -252,6 +272,18 @@ try {
       const d = cv.getContext('2d').getImageData(310, 88, 1, 1).data;
       return d[3] === 255;
     })()`));
+    // Dragging a non-mosaic shape must keep cached mosaic layer without clearing it
+    const mosaicKeyBefore = await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('.mosaic-layer')._foxshotMosaicKey");
+    await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('button[data-tool=\"rect\"]').click()");
+    await mouse('mouseMoved', 580, 120, false);
+    await mouse('mousePressed', 580, 120, true);
+    await mouse('mouseMoved', 680, 180, true);
+    await mouse('mouseReleased', 680, 180, false);
+    assert.equal(await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('.mosaic-layer')._foxshotMosaicKey"), mosaicKeyBefore);
+    // Undo the rect so screenshots match expected shapes
+    await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelectorAll('.toolbar button.fx-icon')[6].click()");
+    await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('button[data-tool=\"mosaic\"]').click()");
+
     // Single-click dab on an orange tag also commits immediately
     await mouse('mouseMoved', 260, 192, false);
     await mouse('mousePressed', 260, 192, true);
@@ -301,9 +333,10 @@ try {
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     await until(async () => await evaluate("window.__copied === 1 && !document.querySelector('[data-foxshot-ui]')"));
 
-    // Verify full-page result preview header + dropped-down secondary attribute bar + live mosaic
+    // Verify full-page result preview header + dropped-down secondary attribute bar + live mosaic + Ctrl+C / Ctrl+S shortcuts
     await evaluate("window.__dispatch({type:'foxshot.start', mode:'full'})");
     await until(async () => await evaluate("Boolean(document.querySelector('[data-foxshot-ui]')?.shadowRoot?.querySelector('.result-preview')?.complete)"));
+    await until(async () => await evaluate("window.__copied === 2"));
     assert.equal(await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelectorAll('.result-head input, .result-head select').length"), 0);
     await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('button[data-result-tool=\"mosaic\"]').click()");
     const previewBox = await evaluate(`(() => {
@@ -318,12 +351,20 @@ try {
       const d = cv.getContext('2d').getImageData(Math.round(cv.width * 0.4), Math.round(cv.height * 0.2), 1, 1).data;
       return d[3];
     })()`), 255);
+    // Ctrl+C and Ctrl+S shortcuts inside result preview
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'c', code: 'KeyC', modifiers: 2, windowsVirtualKeyCode: 67 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'c', code: 'KeyC', modifiers: 2, windowsVirtualKeyCode: 67 });
+    await until(async () => await evaluate("window.__copied === 3"));
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', code: 'KeyS', modifiers: 2, windowsVirtualKeyCode: 83 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 's', code: 'KeyS', modifiers: 2, windowsVirtualKeyCode: 83 });
+    await until(async () => await evaluate("window.__downloaded === 1"));
+
     await evaluate("document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('button[data-result-tool=\"rect\"]').click()");
     await until(async () => await evaluate("!document.querySelector('[data-foxshot-ui]').shadowRoot.querySelector('.toolbar-sub').hidden"));
     await sleep(60);
     await shot('capture-result-' + theme);
 
-    // Verify long-capture floating toolbar (status, reselect, cancel, finish)
+    // Verify long-capture floating toolbar, resize, and Enter-to-complete shortcut
     await evaluate("window.__dispatch({type:'foxshot.start', mode:'long'})");
     await until(async () => await evaluate("Boolean(document.querySelector('[data-foxshot-ui]')?.shadowRoot?.querySelector('.stage'))"));
     await mouse('mouseMoved', 210, 62, false);
@@ -336,6 +377,10 @@ try {
     assert.equal(await evaluate("Array.from(document.querySelector('[data-foxshot-ui]').shadowRoot.querySelectorAll('.toolbar.long-bar button')).some(b=>b.textContent==='重选')"), true);
     await sleep(60);
     await shot('capture-long-' + theme);
+    // Enter in long capture completes and opens result preview
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await until(async () => await evaluate("Boolean(document.querySelector('[data-foxshot-ui]')?.shadowRoot?.querySelector('.result-preview')?.complete)"), 15000);
     await evaluate("window.__dispatch({type:'foxshot.cancel'})");
     console.log('PASS capture overlay, long toolbar & result UI', theme);
   }

@@ -5,9 +5,6 @@
   "extensionDescription": {
     "message": "区域截图、整页截图与滚动长截图，支持本地标注编辑。"
   },
-  "popupSubtitle": {
-    "message": "本地截图工具"
-  },
   "regionShot": {
     "message": "区域截图"
   },
@@ -32,12 +29,6 @@
   "settings": {
     "message": "设置"
   },
-  "settingsSubtitle": {
-    "message": "截图设置"
-  },
-  "shortcutHeading": {
-    "message": "快捷键"
-  },
   "regionShortcutLabel": {
     "message": "区域截图快捷键"
   },
@@ -48,7 +39,7 @@
     "message": "恢复默认"
   },
   "shortcutHint": {
-    "message": "点击输入框后直接按下新的组合键。默认 Alt+Shift+A。若仍被 Firefox、系统或其他扩展占用，请换一个组合键。"
+    "message": "点击输入框按下新组合键"
   },
   "pressShortcut": {
     "message": "请按下新的快捷键组合…"
@@ -86,17 +77,11 @@
   "shortcutManagerUnavailable": {
     "message": "无法打开 Firefox 快捷键管理页。"
   },
-  "captureHeading": {
-    "message": "截图"
-  },
   "hideFloatingElementsLabel": {
-    "message": "长截图和整页截图时忽略固定/悬浮元素"
+    "message": "长截与整页时隐藏悬浮元素"
   },
   "hideFloatingElementsHint": {
-    "message": "默认开启。可避免固定搜索栏、悬浮导航、回到顶部按钮等在拼接结果中重复出现或遮住真正内容。"
-  },
-  "capMoveSelection": {
-    "message": "移动选区"
+    "message": "避免顶栏、导航或悬浮按钮在拼接时重复遮挡"
   },
   "capRectangle": {
     "message": "矩形"
@@ -143,17 +128,11 @@
   "capSelectRegionHint": {
     "message": "拖动鼠标框选区域；松开后可调整大小并标注"
   },
-  "capEnterText": {
-    "message": "输入文字："
-  },
   "capAnnotationsAdded": {
     "message": "已添加标注；复制/保存会包含标注"
   },
   "capAnnotationsCleared": {
     "message": "标注已清空"
-  },
-  "capBrowseScroll": {
-    "message": "浏览/滚动"
   },
   "capCopyingClipboard": {
     "message": "正在复制到剪贴板…"
@@ -260,9 +239,6 @@
   "capLongShotTitle": {
     "message": "长截图"
   },
-  "capExtendHint": {
-    "message": "拖住下边缘向下延伸；接近底部会自动滚动"
-  },
   "capFinish": {
     "message": "完成"
   },
@@ -281,9 +257,6 @@
   "capOriginLocked": {
     "message": "↑ 起点已锁定"
   },
-  "capLongDetailHint": {
-    "message": "拖住选框下边缘向下拉；到滚动区域底部附近时页面会自动向下滚。松手后可继续拖，截到想要的位置再点“完成”。"
-  },
   "capLongInitialHint": {
     "message": "先框选长截图的宽度和起点；松开后拖住下边缘继续向下延伸"
   },
@@ -297,19 +270,16 @@
     "message": "整页截图失败：$1"
   },
   "capRangeHeight": {
-    "message": "范围高度 $1 px · 拖住下边缘继续向下"
+    "message": "$1 px · 拖下边缘延伸"
   },
   "capLongFailedDetail": {
     "message": "长截图失败：$1"
   },
-  "appearanceHeading": {
-    "message": "外观"
-  },
   "themeLabel": {
-    "message": "工具栏与界面主题"
+    "message": "界面主题"
   },
   "themeHint": {
-    "message": "默认跟随系统或 Firefox 外观，也可手动固定为浅色或深色磨砂风格。"
+    "message": "应用于弹窗、截图工具栏与预览页"
   },
   "themeSystem": {
     "message": "跟随系统"

@@ -5,9 +5,6 @@
   "extensionDescription": {
     "message": "Region, full-page, and scrolling screenshots with local annotation tools."
   },
-  "popupSubtitle": {
-    "message": "Local screenshot toolkit"
-  },
   "regionShot": {
     "message": "Region screenshot"
   },
@@ -32,12 +29,6 @@
   "settings": {
     "message": "Settings"
   },
-  "settingsSubtitle": {
-    "message": "Screenshot settings"
-  },
-  "shortcutHeading": {
-    "message": "Keyboard shortcut"
-  },
   "regionShortcutLabel": {
     "message": "Region screenshot shortcut"
   },
@@ -48,7 +39,7 @@
     "message": "Reset default"
   },
   "shortcutHint": {
-    "message": "Focus the field and press a new key combination. Default: Alt+Shift+A. If Firefox, the OS, or another extension still owns it, choose another combination."
+    "message": "Click the field and press a new shortcut"
   },
   "pressShortcut": {
     "message": "Press the new shortcut…"
@@ -86,17 +77,11 @@
   "shortcutManagerUnavailable": {
     "message": "Could not open Firefox shortcut settings."
   },
-  "captureHeading": {
-    "message": "Capture"
-  },
   "hideFloatingElementsLabel": {
-    "message": "Ignore fixed and floating elements in full-page and scrolling screenshots"
+    "message": "Hide floating elements in full & scrolling captures"
   },
   "hideFloatingElementsHint": {
-    "message": "Enabled by default. Prevents sticky search bars, floating navigation, back-to-top buttons, and similar overlays from repeating or covering the real captured content."
-  },
-  "capMoveSelection": {
-    "message": "Move selection"
+    "message": "Prevents sticky headers, nav bars, or floating buttons from repeating"
   },
   "capRectangle": {
     "message": "Rectangle"
@@ -143,17 +128,11 @@
   "capSelectRegionHint": {
     "message": "Drag to select an area; release to resize or annotate."
   },
-  "capEnterText": {
-    "message": "Enter text:"
-  },
   "capAnnotationsAdded": {
     "message": "Annotations added; copy and save will include them."
   },
   "capAnnotationsCleared": {
     "message": "Annotations cleared."
-  },
-  "capBrowseScroll": {
-    "message": "Browse / Scroll"
   },
   "capCopyingClipboard": {
     "message": "Copying to clipboard…"
@@ -260,9 +239,6 @@
   "capLongShotTitle": {
     "message": "Scrolling screenshot"
   },
-  "capExtendHint": {
-    "message": "Drag the bottom edge down; auto-scroll starts near the bottom."
-  },
   "capFinish": {
     "message": "Finish"
   },
@@ -281,9 +257,6 @@
   "capOriginLocked": {
     "message": "↑ Starting point locked"
   },
-  "capLongDetailHint": {
-    "message": "Drag the bottom of the selection toward the lower edge to auto-scroll. Release to adjust again, then click Finish."
-  },
   "capLongInitialHint": {
     "message": "First select the width and starting point, then drag the bottom edge down to extend."
   },
@@ -297,19 +270,16 @@
     "message": "Full-page capture failed: $1"
   },
   "capRangeHeight": {
-    "message": "Height $1 px · drag the lower edge to extend"
+    "message": "$1 px · drag bottom edge"
   },
   "capLongFailedDetail": {
     "message": "Scrolling capture failed: $1"
   },
-  "appearanceHeading": {
+  "themeLabel": {
     "message": "Appearance"
   },
-  "themeLabel": {
-    "message": "Toolbar & interface theme"
-  },
   "themeHint": {
-    "message": "Follows your system or Firefox appearance by default, or lock to light or dark frosted glass."
+    "message": "Applies to the popup, capture toolbar, and preview"
   },
   "themeSystem": {
     "message": "System"

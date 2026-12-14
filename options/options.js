@@ -9,13 +9,20 @@ for (const node of document.querySelectorAll("[data-i18n]")) {
 const COMMAND = "capture-region";
 const DEFAULT_SHORTCUT = "Alt+Shift+A";
 const input = document.getElementById("shortcut");
+const saveButton = document.getElementById("save");
 const status = document.getElementById("status");
 const hideFloatingInput = document.getElementById("hideFloatingElements");
 const themeSwitcher = document.getElementById("theme-switcher");
 const themeButtons = [...document.querySelectorAll("#theme-switcher button[data-theme-value]")];
+let savedShortcut = "";
 
 const themeLabel = browser.i18n.getMessage("themeLabel");
 if (themeSwitcher && themeLabel) themeSwitcher.setAttribute("aria-label", themeLabel);
+
+function syncSaveState() {
+  if (!saveButton || !input) return;
+  saveButton.classList.toggle("is-dirty", input.value.trim() !== savedShortcut);
+}
 
 function normalizeTheme(value) {
   return value === "light" || value === "dark" ? value : "system";
@@ -95,6 +102,7 @@ input.addEventListener("keydown", (event) => {
   }
   if (event.key === "Backspace") {
     input.value = "";
+    syncSaveState();
     setStatus(browser.i18n.getMessage("shortcutClearedHint"));
     return;
   }
@@ -114,17 +122,20 @@ input.addEventListener("keydown", (event) => {
   }
   parts.push(key);
   input.value = parts.join("+");
+  syncSaveState();
   setStatus(browser.i18n.getMessage("shortcutReady"));
 });
 
 async function loadShortcut() {
   const commands = await browser.commands.getAll();
   const command = commands.find((item) => item.name === COMMAND);
-  input.value = command?.shortcut || "";
-  return command?.shortcut || "";
+  savedShortcut = command?.shortcut || "";
+  input.value = savedShortcut;
+  syncSaveState();
+  return savedShortcut;
 }
 
-document.getElementById("save").addEventListener("click", async () => {
+saveButton.addEventListener("click", async () => {
   try {
     const requested = input.value.trim();
     await browser.commands.update({ name: COMMAND, shortcut: requested });

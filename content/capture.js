@@ -129,12 +129,6 @@
     return canvas;
   }
 
-  async function canvasToBlob(canvas) {
-    return new Promise((resolve, reject) => {
-      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Unable to encode PNG")), "image/png");
-    });
-  }
-
   function rememberInlineProperty(element, name) {
     if (!element) return null;
     return {
@@ -188,23 +182,32 @@
     return editor.commit();
   }
 
+  function cleanupLongSession(restoreScroll = true) {
+    if (!longSession) return;
+    const session = longSession;
+    stopLongAutoScroll();
+    try { session.scroller.eventTarget.removeEventListener("scroll", session.onScroll, true); } catch (_) {}
+    if (restoreScroll) {
+      try { session.scroller.setTop(session.originTop); } catch (_) {}
+      if (session.scroller.root) {
+        try { window.scrollTo(session.originWindowX, session.originWindowY); } catch (_) {}
+      }
+    }
+    if (session.scrollControls) restoreCaptureScrollControls(session.scrollControls);
+    longSession = null;
+  }
+
   function destroyUI() {
     if (ui?.mosaicTimer) clearTimeout(ui.mosaicTimer);
     cancelActiveTextEditor();
     cancelCurrentCapture();
     releasePointer();
     unlockResultPageScroll();
-    if (longSession) {
-      const session = longSession;
-      stopLongAutoScroll();
-      try { session.scroller.eventTarget.removeEventListener("scroll", session.onScroll, true); } catch (_) {}
-      try { session.scroller.setTop(session.originTop); } catch (_) {}
-      if (session.scroller.root) {
-        try { window.scrollTo(session.originWindowX, session.originWindowY); } catch (_) {}
-      }
-      if (session.scrollControls) restoreCaptureScrollControls(session.scrollControls);
-      longSession = null;
-    }
+    cleanupLongSession(true);
+    resultEditor?.resizeObserver?.disconnect?.();
+    if (ui?.mosaicCanvas) { ui.mosaicCanvas.width = 0; ui.mosaicCanvas.height = 0; }
+    if (resultEditor?.mosaicCanvas) { resultEditor.mosaicCanvas.width = 0; resultEditor.mosaicCanvas.height = 0; }
+    if (mosaicMaskCanvas) { mosaicMaskCanvas.width = 0; mosaicMaskCanvas.height = 0; mosaicMaskCanvas = null; }
     if (ui?.modalShell?.open) ui.modalShell.close();
     if (ui?.popoverHost?.matches(":popover-open")) ui.popoverHost.hidePopover();
     if (ui?.modalShell?.isConnected) ui.modalShell.remove();
@@ -215,18 +218,22 @@
     resultEditor = null;
   }
 
+  const FOREGROUND_SELECTOR = 'dialog:modal, :popover-open, [role="dialog"][aria-modal="true"], [aria-modal="true"]';
+
   // Native modal dialogs and popovers live in the browser top layer.
   // A regular z-index overlay cannot cover them.
   function findForegroundSurface() {
     const surfaces = [];
     function scan(root) {
-      for (const node of root.querySelectorAll("*")) {
-        if (node === ui?.host) continue;
-        if (node.matches?.('dialog:modal, :popover-open, [role="dialog"][aria-modal="true"], [aria-modal="true"]')) {
-          const rect = node.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== "hidden") surfaces.push(node);
+      for (const node of root.querySelectorAll(FOREGROUND_SELECTOR)) {
+        if (node === ui?.host || node === ui?.modalShell) continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== "hidden") {
+          surfaces.push(node);
         }
-        if (node.shadowRoot) scan(node.shadowRoot);
+      }
+      for (const node of root.querySelectorAll("*")) {
+        if (node.shadowRoot && node !== ui?.host) scan(node.shadowRoot);
       }
     }
     scan(document);
@@ -282,6 +289,36 @@
       document.documentElement.append(backdropStyle);
     }
     const shadow = host.attachShadow({ mode: "open" });
+    const darkThemeVars = `
+      --fx-accent: #fb923c;
+      --fx-accent-hover: #f97316;
+      --fx-accent-ink: #fb923c;
+      --fx-accent-soft: rgba(251, 146, 60, 0.20);
+      --fx-accent-ring: rgba(251, 146, 60, 0.44);
+      --fx-bar-bg: rgba(28, 29, 36, 0.88);
+      --fx-bar-solid: #21222a;
+      --fx-bar-border: rgba(255, 255, 255, 0.12);
+      --fx-bar-shadow: 0 14px 34px -6px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.30);
+      --fx-text: #f1f5f9;
+      --fx-muted: #94a3b8;
+      --fx-hover: rgba(255, 255, 255, 0.10);
+      --fx-sep: rgba(255, 255, 255, 0.14);
+      --fx-danger: #f87171;
+      --fx-danger-soft: rgba(248, 113, 113, 0.16);
+      --fx-pill-bg: rgba(18, 19, 25, 0.86);
+      --fx-pill-text: #f8fafc;
+      --fx-pill-border: rgba(255, 255, 255, 0.14);
+      --fx-result-bg: #121318;
+      --fx-result-head-bg: rgba(24, 25, 31, 0.90);
+      --fx-result-btn-bg: rgba(255, 255, 255, 0.08);
+      --fx-result-btn-hover: rgba(255, 255, 255, 0.14);
+      --fx-ok-bg: rgba(16, 185, 129, 0.16);
+      --fx-ok-text: #34d399;
+      --fx-err-bg: rgba(239, 68, 68, 0.18);
+      --fx-err-text: #fca5a5;
+      --fx-swatch-light-border: rgba(255, 255, 255, 0.32);
+      --fx-swatch-dark-border: rgba(255, 255, 255, 0.28);
+    `;
     const style = document.createElement("style");
     style.textContent = `
       :host {
@@ -318,68 +355,9 @@
       }
       :host([data-theme="light"]) { color-scheme: light; }
       @media (prefers-color-scheme: dark) {
-        :host(:not([data-theme="light"])) {
-          --fx-accent: #fb923c;
-          --fx-accent-hover: #f97316;
-          --fx-accent-ink: #fb923c;
-          --fx-accent-soft: rgba(251, 146, 60, 0.20);
-          --fx-accent-ring: rgba(251, 146, 60, 0.44);
-          --fx-bar-bg: rgba(28, 29, 36, 0.88);
-          --fx-bar-solid: #21222a;
-          --fx-bar-border: rgba(255, 255, 255, 0.12);
-          --fx-bar-shadow: 0 14px 34px -6px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.30);
-          --fx-text: #f1f5f9;
-          --fx-muted: #94a3b8;
-          --fx-hover: rgba(255, 255, 255, 0.10);
-          --fx-sep: rgba(255, 255, 255, 0.14);
-          --fx-danger: #f87171;
-          --fx-danger-soft: rgba(248, 113, 113, 0.16);
-          --fx-pill-bg: rgba(18, 19, 25, 0.86);
-          --fx-pill-text: #f8fafc;
-          --fx-pill-border: rgba(255, 255, 255, 0.14);
-          --fx-result-bg: #121318;
-          --fx-result-head-bg: rgba(24, 25, 31, 0.90);
-          --fx-result-btn-bg: rgba(255, 255, 255, 0.08);
-          --fx-result-btn-hover: rgba(255, 255, 255, 0.14);
-          --fx-ok-bg: rgba(16, 185, 129, 0.16);
-          --fx-ok-text: #34d399;
-          --fx-err-bg: rgba(239, 68, 68, 0.18);
-          --fx-err-text: #fca5a5;
-          --fx-swatch-light-border: rgba(255, 255, 255, 0.32);
-          --fx-swatch-dark-border: rgba(255, 255, 255, 0.28);
-        }
+        :host(:not([data-theme="light"])) { ${darkThemeVars} }
       }
-      :host([data-theme="dark"]) {
-        color-scheme: dark;
-        --fx-accent: #fb923c;
-        --fx-accent-hover: #f97316;
-        --fx-accent-ink: #fb923c;
-        --fx-accent-soft: rgba(251, 146, 60, 0.20);
-        --fx-accent-ring: rgba(251, 146, 60, 0.44);
-        --fx-bar-bg: rgba(28, 29, 36, 0.88);
-        --fx-bar-solid: #21222a;
-        --fx-bar-border: rgba(255, 255, 255, 0.12);
-        --fx-bar-shadow: 0 14px 34px -6px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.30);
-        --fx-text: #f1f5f9;
-        --fx-muted: #94a3b8;
-        --fx-hover: rgba(255, 255, 255, 0.10);
-        --fx-sep: rgba(255, 255, 255, 0.14);
-        --fx-danger: #f87171;
-        --fx-danger-soft: rgba(248, 113, 113, 0.16);
-        --fx-pill-bg: rgba(18, 19, 25, 0.86);
-        --fx-pill-text: #f8fafc;
-        --fx-pill-border: rgba(255, 255, 255, 0.14);
-        --fx-result-bg: #121318;
-        --fx-result-head-bg: rgba(24, 25, 31, 0.90);
-        --fx-result-btn-bg: rgba(255, 255, 255, 0.08);
-        --fx-result-btn-hover: rgba(255, 255, 255, 0.14);
-        --fx-ok-bg: rgba(16, 185, 129, 0.16);
-        --fx-ok-text: #34d399;
-        --fx-err-bg: rgba(239, 68, 68, 0.18);
-        --fx-err-text: #fca5a5;
-        --fx-swatch-light-border: rgba(255, 255, 255, 0.32);
-        --fx-swatch-dark-border: rgba(255, 255, 255, 0.28);
-      }
+      :host([data-theme="dark"]) { color-scheme: dark; ${darkThemeVars} }
       * { box-sizing: border-box; }
       .stage { position:fixed; inset:0; cursor:crosshair; pointer-events:auto; font:13px/1.3 ${UI_FONT}; color:var(--fx-text); }
       .selection { position:fixed; pointer-events:none; border:1.5px solid var(--fx-accent); box-shadow:0 0 0 99999px rgba(10, 14, 23, 0.46); background:transparent; }
@@ -433,6 +411,9 @@
         display:inline-flex; align-items:center; justify-content:center;
         transition:background 0.12s ease, color 0.12s ease, transform 0.1s ease, opacity 0.12s ease;
       }
+      .toolbar button:focus-visible, .toolbar-sub button:focus-visible, .result-head button:focus-visible {
+        outline:2px solid var(--fx-accent); outline-offset:2px;
+      }
       .toolbar button:active:not(:disabled), .toolbar-sub button:active:not(:disabled) { transform:scale(0.94); }
       .toolbar button:disabled { opacity:0.34; cursor:default; }
       .toolbar button.fx-icon { width:31px; height:31px; padding:0; border-radius:7px; flex-shrink:0; }
@@ -446,12 +427,12 @@
       .toolbar button.wide:hover:not(:disabled) { background:var(--fx-result-btn-hover); }
       .toolbar button.fx-done {
         height:31px; padding:0 11px 0 9px; margin-left:2px; border-radius:8px; gap:4px;
-        background:linear-gradient(135deg, #fb923c, #f97316); color:#ffffff;
+        background:linear-gradient(135deg, #ea580c, #d9480f); color:#ffffff;
         font-weight:600; white-space:nowrap;
-        box-shadow:0 4px 12px -4px rgba(249, 115, 22, 0.58);
+        box-shadow:0 4px 12px -4px rgba(217, 72, 15, 0.56);
       }
       .toolbar button.fx-done:hover:not(:disabled) {
-        background:linear-gradient(135deg, #f97316, #ea580c);
+        background:linear-gradient(135deg, #d9480f, #c2410c);
       }
       .toolbar .sep, .toolbar-sub .sep, .result-head .sep {
         width:1px; height:17px; background:var(--fx-sep); margin:0 4px; flex-shrink:0;
@@ -585,10 +566,10 @@
       .result-head button.fx-icon-action.fx-close:hover { background:var(--fx-danger-soft); color:var(--fx-danger); }
       .result-head button:not(.tool):not(.primary):not(.fx-close):hover:not(:disabled) { background:var(--fx-result-btn-hover); }
       .result-head button.primary {
-        background:linear-gradient(135deg, #fb923c, #f97316); color:#ffffff; font-weight:600;
-        box-shadow:0 4px 12px -4px rgba(249, 115, 22, 0.55);
+        background:linear-gradient(135deg, #ea580c, #d9480f); color:#ffffff; font-weight:600;
+        box-shadow:0 4px 12px -4px rgba(217, 72, 15, 0.54);
       }
-      .result-head button.primary:hover { background:linear-gradient(135deg, #f97316, #ea580c); }
+      .result-head button.primary:hover { background:linear-gradient(135deg, #d9480f, #c2410c); }
       .result-body { flex:1; min-height:0; overflow:auto; padding:28px 48px 40px; text-align:center; overscroll-behavior:contain; scrollbar-gutter:stable; }
       .result-preview-shell { position:relative; display:block; margin:0 auto; line-height:0; }
       .result-preview {
@@ -1116,8 +1097,34 @@
     return { width, height, scaleX, scaleY, block, cols, rows, colors };
   }
 
+  let mosaicMaskCanvas = null;
+  let nextMosaicObjId = 1;
+  const mosaicObjIds = new WeakMap();
+  function mosaicObjId(obj) {
+    if (!obj) return 0;
+    let id = mosaicObjIds.get(obj);
+    if (!id) {
+      id = nextMosaicObjId++;
+      mosaicObjIds.set(obj, id);
+    }
+    return id;
+  }
+
+  function mosaicLayerKey(cache, shapeList, previewShape) {
+    if (!cache) return "none";
+    let key = String(mosaicObjId(cache));
+    for (const shape of shapeList) {
+      if (shape.type === "mosaic") key += `,${mosaicObjId(shape)}:${shape.points.length}`;
+    }
+    if (previewShape?.type === "mosaic") {
+      key += `|${mosaicObjId(previewShape)}:${previewShape.points.length}`;
+    }
+    return key;
+  }
+
   function paintMosaicPoints(ctx, cache, points, brushWidth) {
     if (!ctx || !cache || !points?.length) return;
+    if (ctx.canvas) ctx.canvas._foxshotMosaicKey = null;
     const widthPx = Math.max(1, (brushWidth || mosaicWidth) * cache.scaleX);
     const radius = Math.max(1, widthPx / 2);
     const xs = points.map((p) => p.x * cache.scaleX);
@@ -1130,8 +1137,13 @@
     const h = bottom - top;
     if (w <= 0 || h <= 0) return;
 
-    const mask = createCanvas(w, h);
-    const mctx = mask.getContext("2d", { willReadFrequently: true });
+    if (!mosaicMaskCanvas) mosaicMaskCanvas = createCanvas(w, h);
+    if (mosaicMaskCanvas.width < w || mosaicMaskCanvas.height < h) {
+      mosaicMaskCanvas.width = Math.max(mosaicMaskCanvas.width, w);
+      mosaicMaskCanvas.height = Math.max(mosaicMaskCanvas.height, h);
+    }
+    const mctx = mosaicMaskCanvas.getContext("2d", { willReadFrequently: true });
+    mctx.clearRect(0, 0, w, h);
     mctx.strokeStyle = "#fff";
     mctx.fillStyle = "#fff";
     mctx.lineCap = "round";
@@ -1171,10 +1183,13 @@
 
   function renderMosaicLayer(canvas, cache, shapeList, previewShape) {
     if (!canvas) return;
+    const key = mosaicLayerKey(cache, shapeList, previewShape);
+    if (canvas._foxshotMosaicKey === key) return;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     if (!cache) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas._foxshotMosaicKey = key;
       return;
     }
     if (canvas.width !== cache.width || canvas.height !== cache.height) {
@@ -1189,6 +1204,7 @@
     if (previewShape?.type === "mosaic") {
       paintMosaicPoints(ctx, cache, previewShape.points, previewShape.width);
     }
+    canvas._foxshotMosaicKey = key;
   }
 
   function ensureMosaicFallbackPattern(svg) {
@@ -1348,23 +1364,45 @@
     if (ui?.redoBtn) ui.redoBtn.disabled = redoShapes.length === 0;
   }
 
+  function annotationToolDefs() {
+    return [
+      ["rect", t("capRectangle", "矩形")],
+      ["ellipse", t("capEllipse", "椭圆")],
+      ["arrow", t("capArrow", "箭头")],
+      ["brush", t("capPen", "画笔")],
+      ["mosaic", t("capMosaic", "马赛克")],
+      ["text", t("capText", "文字")]
+    ];
+  }
+
+  function isShapeValid(shape) {
+    if (!shape) return false;
+    if (shape.type === "mosaic") return shape.points.length >= 1;
+    if (shape.type === "brush") return shape.points.length > 1;
+    return Math.hypot(shape.b.x - shape.a.x, shape.b.y - shape.a.y) > 3;
+  }
+
+  function renderVectorShapes(svg, shapeList, previewShape, liveMosaic) {
+    svg.replaceChildren();
+    const needsFallback = !liveMosaic && (
+      shapeList.some((s) => s.type === "mosaic") || previewShape?.type === "mosaic"
+    );
+    if (needsFallback) ensureMosaicFallbackPattern(svg);
+    for (const shape of shapeList) {
+      const node = shapeNode(shape, { liveMosaic });
+      if (node) svg.append(node);
+    }
+    if (previewShape) {
+      const node = shapeNode(previewShape, { liveMosaic });
+      if (node) svg.append(node);
+    }
+  }
+
   function renderShapes() {
     if (!ui?.svg) return;
     const liveMosaic = Boolean(ui.mosaicCache && ui.mosaicCanvas);
     renderMosaicLayer(ui.mosaicCanvas, ui.mosaicCache, shapes, interaction?.previewShape);
-    ui.svg.replaceChildren();
-    const needsFallback = !liveMosaic && (
-      shapes.some((s) => s.type === "mosaic") || interaction?.previewShape?.type === "mosaic"
-    );
-    if (needsFallback) ensureMosaicFallbackPattern(ui.svg);
-    for (const shape of shapes) {
-      const node = shapeNode(shape, { liveMosaic });
-      if (node) ui.svg.append(node);
-    }
-    if (interaction?.previewShape) {
-      const node = shapeNode(interaction.previewShape, { liveMosaic });
-      if (node) ui.svg.append(node);
-    }
+    renderVectorShapes(ui.svg, shapes, interaction?.previewShape, liveMosaic);
     syncRegionHistoryButtons();
   }
 
@@ -1395,15 +1433,7 @@
   function buildRegionToolbar() {
     const bar = make("div", "toolbar");
     bar.style.visibility = "hidden";
-    const tools = [
-      ["rect", t("capRectangle", "矩形")],
-      ["ellipse", t("capEllipse", "椭圆")],
-      ["arrow", t("capArrow", "箭头")],
-      ["brush", t("capPen", "画笔")],
-      ["mosaic", t("capMosaic", "马赛克")],
-      ["text", t("capText", "文字")]
-    ];
-    for (const [name, title] of tools) {
+    for (const [name, title] of annotationToolDefs()) {
       const b = iconButton(name, title, () => setTool(tool === name ? "move" : name), "fx-icon");
       b.dataset.tool = name;
       bar.append(b);
@@ -1477,14 +1507,7 @@
     let committedMosaic = false;
     if (!cancelled && interaction.type === "shape") {
       const shape = interaction.previewShape;
-      const valid = shape && (
-        shape.type === "mosaic"
-          ? shape.points.length >= 1
-          : shape.type === "brush"
-            ? shape.points.length > 1
-            : Math.hypot(shape.b.x - shape.a.x, shape.b.y - shape.a.y) > 3
-      );
-      if (valid) {
+      if (isShapeValid(shape)) {
         shapes.push(shape);
         redoShapes = [];
         if (shape.type === "mosaic") committedMosaic = true;
@@ -1561,6 +1584,13 @@
           interaction = { type:"shape", previewShape:{ type:tool, a:p, b:p, color:drawColor, width:lineWidth } };
           capturePointer(event);
         }
+        event.preventDefault();
+        return;
+      }
+
+      // Preserve existing annotations so an accidental click outside the
+      // selection border never wipes completed drawings.
+      if (selection && shapes.length > 0) {
         event.preventDefault();
         return;
       }
@@ -1884,16 +1914,7 @@
     if (hasMosaic && !editor.mosaicCache) ensureResultMosaicCache(editor);
     const liveMosaic = Boolean(editor.mosaicCache && editor.mosaicCanvas);
     renderMosaicLayer(editor.mosaicCanvas, editor.mosaicCache, editor.shapes, editor.interaction?.previewShape);
-    editor.svg.replaceChildren();
-    if (!liveMosaic && hasMosaic) ensureMosaicFallbackPattern(editor.svg);
-    for (const shape of editor.shapes) {
-      const node = shapeNode(shape, { liveMosaic });
-      if (node) editor.svg.append(node);
-    }
-    if (editor.interaction?.previewShape) {
-      const node = shapeNode(editor.interaction.previewShape, { liveMosaic });
-      if (node) editor.svg.append(node);
-    }
+    renderVectorShapes(editor.svg, editor.shapes, editor.interaction?.previewShape, liveMosaic);
     syncResultHistoryButtons(editor);
   }
 
@@ -1926,18 +1947,10 @@
   function finishResultPointer(editor, event, cancelled = false) {
     const current = editor.interaction;
     if (!current) return;
-    if (!cancelled && current.previewShape) {
-      const shape = current.previewShape;
-      const valid = shape.type === "mosaic"
-        ? shape.points.length >= 1
-        : shape.type === "brush"
-          ? shape.points.length > 1
-          : Math.hypot(shape.b.x - shape.a.x, shape.b.y - shape.a.y) > 3;
-      if (valid) {
-        editor.shapes.push(shape);
-        editor.redo = [];
-        markResultAnnotationsChanged(editor);
-      }
+    if (!cancelled && isShapeValid(current.previewShape)) {
+      editor.shapes.push(current.previewShape);
+      editor.redo = [];
+      markResultAnnotationsChanged(editor);
     }
     try {
       if (editor.svg.hasPointerCapture?.(event.pointerId)) editor.svg.releasePointerCapture(event.pointerId);
@@ -2065,15 +2078,7 @@
 
   function buildResultAnnotationTools(editor) {
     const tools = make("div", "result-tools");
-    const toolDefs = [
-      ["rect", t("capRectangle", "矩形")],
-      ["ellipse", t("capEllipse", "椭圆")],
-      ["arrow", t("capArrow", "箭头")],
-      ["brush", t("capPen", "画笔")],
-      ["mosaic", t("capMosaic", "马赛克")],
-      ["text", t("capText", "文字")]
-    ];
-    for (const [name, title] of toolDefs) {
+    for (const [name, title] of annotationToolDefs()) {
       const item = iconButton(name, title, () => setResultTool(editor, editor.tool === name ? "browse" : name), "tool");
       item.dataset.resultTool = name;
       tools.append(item);
@@ -2094,6 +2099,7 @@
     cancelActiveTextEditor();
     releasePointer();
     lockResultPageScroll();
+    resultEditor?.resizeObserver?.disconnect?.();
     ui.host.style.display = "";
     for (const child of [...ui.shadow.children]) {
       if (child !== ui.style) child.remove();
@@ -2140,6 +2146,8 @@
       subBar:null,
       undoBtn:null,
       redoBtn:null,
+      copyAction:null,
+      saveAction:null,
       fitWidth:true
     };
     resultEditor = editor;
@@ -2163,7 +2171,7 @@
       if (editor.fitWidth) body.scrollLeft = 0;
       syncResultPreviewSize(editor);
     });
-    const copy = iconButton("copy", t("capCopyToClipboard", "复制到剪贴板"), async () => {
+    const doCopy = async () => {
       try {
         commitActiveTextEditor();
         status.classList.remove("error");
@@ -2175,8 +2183,8 @@
         status.textContent = t("capCopyFailed", "复制失败，可点击重试");
         showToast(String(e.message||e),2800);
       }
-    }, "", t("capCopy", "复制"), 15);
-    const save = iconButton("save", t("capSavePng", "保存 PNG"), async () => {
+    };
+    const doSave = async () => {
       try {
         commitActiveTextEditor();
         status.classList.remove("error");
@@ -2189,7 +2197,11 @@
         status.textContent = t("capSaveFailed", "保存失败");
         showToast(t("capSaveFailedDetail", "保存失败：$1", String(error?.message || error)), 4200);
       }
-    }, "primary", t("capSavePng", "保存 PNG"), 15);
+    };
+    editor.copyAction = doCopy;
+    editor.saveAction = doSave;
+    const copy = iconButton("copy", t("capCopyToClipboard", "复制到剪贴板"), doCopy, "", t("capCopy", "复制"), 15);
+    const save = iconButton("save", t("capSavePng", "保存 PNG"), doSave, "primary", t("capSavePng", "保存 PNG"), 15);
     const close = iconButton("close", t("capClose", "关闭"), destroyUI, "fx-icon-action fx-close", "", 16);
     const actions = make("div", "result-actions");
     actions.append(zoom, copy, save, close);
@@ -2226,10 +2238,6 @@
         }
       });
     }
-  }
-
-  function showResult(canvas, title, filenameBase, autoCopy = true) {
-    showResultDataUrl(canvas.toDataURL("image/png"), title, filenameBase, autoCopy);
   }
 
   function elementUnderUI(x, y) {
@@ -2627,88 +2635,91 @@
     assertCaptureRunning(task);
     if (frames.length < 2) return frames;
 
-    const decoded = [];
-    for (const frame of frames) {
-      assertCaptureRunning(task);
-      const image = await loadImage(frame.dataUrl);
-      assertCaptureRunning(task);
-      const w = Math.max(1, Math.round(frame.cropWidth * scale));
-      const h = Math.max(1, Math.round(frame.cropHeight * scale));
-      const canvas = createCanvas(w, h);
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        image,
-        frame.cropX * scale,
-        frame.cropY * scale,
-        frame.cropWidth * scale,
-        frame.cropHeight * scale,
-        0,
-        0,
-        w,
-        h
-      );
-      decoded.push({
-        width: w,
-        height: h,
-        pixels: ctx.getImageData(0, 0, w, h).data
-      });
-    }
-
     const corrected = frames.map((frame) => ({ ...frame }));
-    for (let index = 1; index < corrected.length; index += 1) {
+    let scratch = null;
+    const readBand = async (frame, yOffsetPx, bandHeightPx, fullW, fullH) => {
+      const image = frame.image || await loadImage(frame.dataUrl);
       assertCaptureRunning(task);
-      const prevFrame = corrected[index - 1];
-      const currFrame = corrected[index];
-      const prev = decoded[index - 1];
-      const curr = decoded[index];
-
-      const predictedOverlapCss =
-        (prevFrame.outY + prevFrame.cropHeight) - currFrame.outY;
-      const predictedOverlap = Math.max(1, Math.round(predictedOverlapCss * scale));
-      const radius = Math.max(24, Math.round(72 * scale));
-      const minOverlap = Math.max(12, predictedOverlap - radius);
-      const maxOverlap = Math.min(
-        prev.height - 1,
-        curr.height - 1,
-        predictedOverlap + radius
-      );
-      if (maxOverlap <= minOverlap) continue;
-
-      let best = null;
-      let second = null;
-      for (let overlap = minOverlap; overlap <= maxOverlap; overlap += 1) {
-        const matchHeight = Math.min(Math.round(84 * scale), overlap, curr.height);
-        const score = framePixelDiffScore(
-          prev.pixels, prev.width, prev.height,
-          curr.pixels, curr.width, curr.height,
-          overlap, matchHeight
-        );
-        const candidate = { overlap, score };
-        if (!best || score < best.score) {
-          second = best;
-          best = candidate;
-        } else if (!second || score < second.score) {
-          second = candidate;
-        }
+      frame.image = image;
+      const srcRatio = (frame.cropHeight * scale) / fullH;
+      const srcY = frame.cropY * scale + yOffsetPx * srcRatio;
+      const srcH = bandHeightPx * srcRatio;
+      if (!scratch) scratch = createCanvas(fullW, bandHeightPx);
+      if (scratch.width !== fullW || scratch.height !== bandHeightPx) {
+        scratch.width = fullW;
+        scratch.height = bandHeightPx;
       }
+      const ctx = scratch.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, frame.cropX * scale, srcY, frame.cropWidth * scale, srcH, 0, 0, fullW, bandHeightPx);
+      return ctx.getImageData(0, 0, fullW, bandHeightPx).data;
+    };
 
-      // Exact/static captures score near zero. Dynamic pages may be noisier, so
-      // accept a visual correction when it is either very close or clearly
-      // better than the alternatives. Clamp the correction to the search
-      // radius so a repetitive background cannot create a wild jump.
-      if (!best || !Number.isFinite(best.score)) continue;
-      const separation = second ? second.score - best.score : Infinity;
-      const trustworthy = best.score <= 3.5 || separation >= Math.max(0.35, best.score * 0.08);
-      if (!trustworthy) continue;
+    try {
+      for (let index = 1; index < corrected.length; index += 1) {
+        assertCaptureRunning(task);
+        const prevFrame = corrected[index - 1];
+        const currFrame = corrected[index];
+        const prevW = Math.max(1, Math.round(prevFrame.cropWidth * scale));
+        const prevH = Math.max(1, Math.round(prevFrame.cropHeight * scale));
+        const currW = Math.max(1, Math.round(currFrame.cropWidth * scale));
+        const currH = Math.max(1, Math.round(currFrame.cropHeight * scale));
 
-      const bestOverlapCss = best.overlap / scale;
-      const correctedOutY = prevFrame.outY + prevFrame.cropHeight - bestOverlapCss;
-      const delta = correctedOutY - currFrame.outY;
-      const maxDelta = radius / scale;
-      if (Math.abs(delta) <= maxDelta + 0.5) currFrame.outY = correctedOutY;
+        const predictedOverlapCss =
+          (prevFrame.outY + prevFrame.cropHeight) - currFrame.outY;
+        const predictedOverlap = Math.max(1, Math.round(predictedOverlapCss * scale));
+        const radius = Math.max(24, Math.round(72 * scale));
+        const minOverlap = Math.max(12, predictedOverlap - radius);
+        const maxOverlap = Math.min(
+          prevH - 1,
+          currH - 1,
+          predictedOverlap + radius
+        );
+        if (maxOverlap <= minOverlap) continue;
+
+        const maxMatchH = Math.max(1, Math.round(84 * scale));
+        const prevBandH = Math.min(prevH, maxOverlap);
+        const currBandH = Math.min(currH, maxMatchH, maxOverlap);
+        const prevPixels = await readBand(prevFrame, prevH - prevBandH, prevBandH, prevW, prevH);
+        const currPixels = await readBand(currFrame, 0, currBandH, currW, currH);
+
+        let best = null;
+        let second = null;
+        for (let overlap = minOverlap; overlap <= maxOverlap; overlap += 1) {
+          const matchHeight = Math.min(maxMatchH, overlap, currBandH);
+          const score = framePixelDiffScore(
+            prevPixels, prevW, prevBandH,
+            currPixels, currW, currBandH,
+            overlap, matchHeight
+          );
+          const candidate = { overlap, score };
+          if (!best || score < best.score) {
+            second = best;
+            best = candidate;
+          } else if (!second || score < second.score) {
+            second = candidate;
+          }
+        }
+
+        // Exact/static captures score near zero. Dynamic pages may be noisier, so
+        // accept a visual correction when it is either very close or clearly
+        // better than the alternatives. Clamp the correction to the search
+        // radius so a repetitive background cannot create a wild jump.
+        if (!best || !Number.isFinite(best.score)) continue;
+        const separation = second ? second.score - best.score : Infinity;
+        const trustworthy = best.score <= 3.5 || separation >= Math.max(0.35, best.score * 0.08);
+        if (!trustworthy) continue;
+
+        const bestOverlapCss = best.overlap / scale;
+        const correctedOutY = prevFrame.outY + prevFrame.cropHeight - bestOverlapCss;
+        const delta = correctedOutY - currFrame.outY;
+        const maxDelta = radius / scale;
+        if (Math.abs(delta) <= maxDelta + 0.5) currFrame.outY = correctedOutY;
+      }
+      return corrected;
+    } finally {
+      if (scratch) { scratch.width = 0; scratch.height = 0; scratch = null; }
     }
-    return corrected;
   }
 
   async function captureScrollerRange(scroller, options) {
@@ -2782,6 +2793,7 @@
 
         frames.push({
           dataUrl,
+          image,
           cropX,
           cropY,
           cropWidth,
@@ -2868,7 +2880,7 @@
       ctx.imageSmoothingEnabled = false;
       for (const frame of placedFrames) {
         assertCaptureRunning(task);
-        const image = await loadImage(frame.dataUrl);
+        const image = frame.image || await loadImage(frame.dataUrl);
         assertCaptureRunning(task);
         ctx.drawImage(
           image,
@@ -2881,6 +2893,8 @@
           Math.round(frame.cropWidth * scale),
           Math.round(frame.cropHeight * scale)
         );
+        frame.image = null;
+        frame.dataUrl = null;
       }
       if (tailCapture) {
         assertCaptureRunning(task);
@@ -2902,6 +2916,7 @@
       assertCaptureRunning(task);
       return out.toDataURL("image/png");
     } finally {
+      for (const frame of frames) { frame.image = null; frame.dataUrl = null; }
       restoreFloatingElements(floatingEntries);
       restoreCaptureScrollControls(scrollControls);
     }
@@ -3099,7 +3114,9 @@
       }
     }
     if (s.status && !s.capturing) {
-      s.status.textContent = t("capRangeHeight", "范围高度 $1 px · 拖住下边缘继续向下", totalSelectedHeight);
+      s.status.textContent = s.hasExtended
+        ? `${Math.round(s.width)} × ${totalSelectedHeight} px`
+        : t("capRangeHeight", "$1 px · 拖下边缘延伸", totalSelectedHeight);
     }
     positionLongToolbar();
   }
@@ -3160,6 +3177,7 @@
     event.preventDefault();
     event.stopPropagation();
     s.extending = true;
+    s.hasExtended = true;
     s.pointer = point(event);
     interaction = { type: "long-extend" };
     capturePointer(event);
@@ -3258,7 +3276,7 @@
     const s = longSession;
     const bar = make("div", "toolbar long-bar");
     bar.style.visibility = "hidden";
-    const status = make("span", "long-status", t("capExtendHint", "拖住下边缘向下延伸；接近底部会自动滚动"));
+    const status = make("span", "long-status", "");
     const reselect = iconButton("refresh", t("capReselectHint", "重新选择长截图范围"), () => startLong(), "wide", t("capReselect", "重选"), 15);
     const cancel = iconButton("close", t("capCancelLong", "取消长截图"), cancelLongRange, "fx-icon fx-close", "", 16);
     const complete = iconButton("check", t("capCaptureRange", "按当前范围生成长截图"), completeLongRange, "fx-done", t("capFinish", "完成"), 15);
@@ -3313,6 +3331,7 @@
       originBadge,
       status: null,
       extending: false,
+      hasExtended: false,
       pointer: null,
       autoScrollRaf: null,
       capturing: false,
@@ -3340,15 +3359,7 @@
   }
 
   function startLong() {
-    if (longSession) {
-      const previous = longSession;
-      stopLongAutoScroll();
-      previous.scroller.eventTarget.removeEventListener("scroll", previous.onScroll, true);
-      previous.scroller.setTop(previous.originTop);
-      if (previous.scroller.root) window.scrollTo(previous.originWindowX, previous.originWindowY);
-      if (previous.scrollControls) restoreCaptureScrollControls(previous.scrollControls);
-      longSession = null;
-    }
+    cleanupLongSession(true);
     selection = null; shapes = []; redoShapes = []; interaction = null;
     mountBase();
     const stage = make("div", "stage");
@@ -3396,7 +3407,18 @@
   }
 
   window.addEventListener("wheel", (event) => {
-    if (!longSession || longSession.capturing) return;
+    if (!ui) return;
+    if (resultEditor) return;
+    // Freeze page scroll during region capture so annotations never drift off
+    // the underlying content when the user bumps the scroll wheel.
+    if (!longSession) {
+      event.preventDefault();
+      return;
+    }
+    if (longSession.capturing) {
+      event.preventDefault();
+      return;
+    }
     const s = longSession;
     const maxScroll = Math.max(0, s.scroller.getTotalHeight() - s.scroller.getViewportHeight());
     if (maxScroll <= 0) return;
@@ -3430,12 +3452,18 @@
 
   window.addEventListener("resize", () => {
     if (!ui) return;
-    if (resultEditor) positionResultSubBar(resultEditor);
-    else if (selection && ui.toolbar) {
+    if (resultEditor) {
+      positionResultSubBar(resultEditor);
+    } else if (longSession && !longSession.capturing) {
+      renderLongRange();
+    } else if (selection && ui.toolbar) {
       ui.mosaicCache = null;
       ui.mosaicFailed = false;
       syncRegionMosaicClip();
       positionToolbar();
+      if (tool === "mosaic" || shapes.some((s) => s.type === "mosaic")) {
+        scheduleRegionMosaicCache(120);
+      }
     }
   });
 
@@ -3461,7 +3489,11 @@
       return;
     }
     if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing) {
-      if (selection && !longSession && !resultEditor) {
+      if (longSession && !longSession.capturing) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void completeLongRange();
+      } else if (selection && !longSession && !resultEditor) {
         event.preventDefault();
         event.stopImmediatePropagation();
         void finalizeRegion("copy");
@@ -3470,6 +3502,34 @@
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
+    if (key === "c" && !event.shiftKey) {
+      if (resultEditor?.svg?.isConnected && resultEditor.copyAction) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void resultEditor.copyAction();
+        return;
+      }
+      if (selection && !longSession && !resultEditor) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void finalizeRegion("copy");
+        return;
+      }
+    }
+    if (key === "s" && !event.shiftKey) {
+      if (resultEditor?.svg?.isConnected && resultEditor.saveAction) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void resultEditor.saveAction();
+        return;
+      }
+      if (selection && !longSession && !resultEditor) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void finalizeRegion("save");
+        return;
+      }
+    }
     const undo = key === "z" && !event.shiftKey;
     const redo = key === "y" || (key === "z" && event.shiftKey);
     if (!undo && !redo) return;
