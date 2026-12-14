@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.version, "1.4.1");
+assert.equal(manifest.version, "1.4.2");
 assert.equal(manifest.name, "__MSG_extensionName__");
 assert.ok(manifest.permissions.includes("activeTab"));
 assert.ok(manifest.permissions.includes("scripting"));
@@ -39,9 +39,13 @@ for (const file of [
   assert.ok(fs.existsSync(path.join(root, file)), `missing ${file}`);
 }
 
-for (const locale of ["zh_CN", "en_US"]) {
-  JSON.parse(fs.readFileSync(path.join(root, `_locales/${locale}/messages.json`), "utf8"));
-}
+const localeMaps = Object.fromEntries(
+  ["zh_CN", "en_US"].map((locale) => [
+    locale,
+    JSON.parse(fs.readFileSync(path.join(root, `_locales/${locale}/messages.json`), "utf8"))
+  ])
+);
+assert.deepEqual(Object.keys(localeMaps.zh_CN).sort(), Object.keys(localeMaps.en_US).sort(), "zh_CN and en_US locale keys must match");
 
 const source = ["background.js", "content/capture.js", "popup/popup.js", "options/options.js"]
   .map((file) => fs.readFileSync(path.join(root, file), "utf8"))
@@ -108,5 +112,8 @@ assert.ok(!captureSource.includes('rgba(255,255,255,.72)'), "legacy low-contrast
 assert.match(captureSource, /longMaxExtraBottom/, "inner-scroller bottom extension helper missing");
 assert.match(captureSource, /findNonScrollingOverlayOverScroller/, "inner-scroller sibling overlay detector missing");
 assert.match(captureSource, /addEventListener\("wheel"/, "long-capture wheel forwarding listener missing");
+assert.match(captureSource, /mosaicLayerKey/, "mosaic dirty-state cache helper missing");
+assert.match(captureSource, /cleanupLongSession/, "shared long-session cleanup helper missing");
+assert.match(captureSource, /FOREGROUND_SELECTOR/, "foreground surface selector missing");
 
 console.log("FoxShot smoke checks passed");

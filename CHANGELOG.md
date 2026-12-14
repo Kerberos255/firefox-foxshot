@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.2
+
+- Redesign the embedded Settings page into a single compact, native-blending card for Firefox `about:addons`, removing the duplicate header and verbose descriptions, showing a high-contrast Save highlight only when the shortcut changes, and moving the Firefox shortcut manager entry to a secondary link.
+- Improve full-page and scrolling capture performance and peak memory usage by decoding each captured frame once and reading only adjacent overlap strips during visual seam calibration.
+- Cache the live mosaic layer and reuse the offscreen mask canvas so dragging rectangles, arrows, or brush strokes after adding mosaic strokes stays smooth without full-layer redraws; disconnect `ResizeObserver` and release canvas buffers cleanly on close.
+- Add `Enter` to complete scrolling capture, `Ctrl+C`/`Cmd+C` and `Ctrl+S`/`Cmd+S` in region capture and result previews, lock page wheel scrolling during region capture, protect existing annotations from accidental clicks outside the selection border, and refresh long-capture layout on window resize.
+- Polish the minimalist fox-ear camera SVG icons for exact top-edge alignment and symmetry, deepen primary capture action button contrast, slim down the long-capture status pill, and prune unused code and locale keys.
+
 ## 1.4.1
 
 - Allow scrolling screenshots to continue dragging past the bottom of an inner scroll container once it reaches the end, seamlessly capturing non-scrolling bottom input bars and footers in the stitched PNG.
