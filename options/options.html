@@ -35,8 +35,11 @@
     </header>
 
     <div class="workspace">
-      <div class="main-column">
-        <section class="settings-group master-card" aria-label="界面主题">
+      <section class="section-block block-appearance" aria-labelledby="sec-appearance">
+        <div class="group-head">
+          <h2 id="sec-appearance" data-i18n="sectionAppearance">外观</h2>
+        </div>
+        <div class="settings-group master-card">
           <div class="setting-row master-row theme-row">
             <div class="setting-copy">
               <span class="setting-title" data-i18n="themeLabel">界面主题</span>
@@ -65,68 +68,67 @@
               </button>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="section-block" aria-labelledby="sec-capture">
-          <div class="group-head">
-            <h2 id="sec-capture" data-i18n="sectionCapture">捕获行为</h2>
-          </div>
-          <div class="settings-group">
-            <label class="setting-row toggle-row" for="hideFloatingElements">
-              <div class="setting-copy">
-                <span class="setting-title" data-i18n="hideFloatingElementsLabel">长截与整页时隐藏悬浮元素</span>
-                <p class="hint" data-i18n="hideFloatingElementsHint">避免顶栏、导航或悬浮按钮在拼接时重复遮挡</p>
-              </div>
-              <span class="switch">
-                <input id="hideFloatingElements" type="checkbox">
-                <span class="slider"></span>
-              </span>
-            </label>
-          </div>
-        </section>
-
-        <section class="section-block" aria-labelledby="sec-shortcuts">
-          <div class="group-head">
-            <h2 id="sec-shortcuts" data-i18n="sectionShortcuts">快捷键</h2>
-          </div>
-          <div class="settings-group">
-            <div class="setting-row shortcut-section">
-              <div class="shortcut-main">
-                <div class="setting-copy">
-                  <label class="setting-title" for="shortcut" data-i18n="regionShortcutLabel">区域截图快捷键</label>
-                  <p class="hint" data-i18n="shortcutHint">点击输入框按下新组合键</p>
-                </div>
-                <div class="shortcut-controls">
-                  <input id="shortcut" type="text" readonly placeholder="Alt+Shift+A" autocomplete="off" spellcheck="false">
-                  <button id="save" type="button" class="btn-save" data-i18n="saveShortcut">保存</button>
-                </div>
-              </div>
-              <p id="status" role="status" aria-live="polite"></p>
+      <section class="section-block block-capture" aria-labelledby="sec-capture">
+        <div class="group-head">
+          <h2 id="sec-capture" data-i18n="sectionCapture">捕获行为</h2>
+        </div>
+        <div class="settings-group">
+          <label class="setting-row toggle-row" for="hideFloatingElements">
+            <div class="setting-copy">
+              <span class="setting-title" data-i18n="hideFloatingElementsLabel">长截与整页时隐藏悬浮元素</span>
+              <p class="hint" data-i18n="hideFloatingElementsHint">避免顶栏、导航或悬浮按钮在拼接时重复遮挡</p>
             </div>
+            <span class="switch">
+              <input id="hideFloatingElements" type="checkbox">
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+      </section>
 
-            <div class="setting-row manager-row">
+      <section class="section-block block-shortcuts" aria-labelledby="sec-shortcuts">
+        <div class="group-head">
+          <h2 id="sec-shortcuts" data-i18n="sectionShortcuts">快捷键</h2>
+        </div>
+        <div class="settings-group">
+          <div class="setting-row shortcut-section">
+            <div class="shortcut-main">
               <div class="setting-copy">
-                <span class="setting-title" data-i18n="manageShortcuts">Firefox 快捷键管理</span>
-                <p class="hint" data-i18n="manageShortcutsHint">排查或修改与其他扩展的快捷键冲突</p>
+                <label class="setting-title" for="shortcut" data-i18n="regionShortcutLabel">区域截图快捷键</label>
+                <p class="hint" data-i18n="shortcutHint">点击输入框按下新组合键</p>
               </div>
-              <button id="manage-shortcuts" type="button" class="ghost-btn">
-                <span data-i18n="openManager">打开管理页</span>
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M5.5 4H12v6.5M12 4 4.5 11.5"/>
-                </svg>
-              </button>
+              <div class="shortcut-controls">
+                <input id="shortcut" type="text" readonly placeholder="Alt+Shift+A" autocomplete="off" spellcheck="false">
+                <button id="save" type="button" class="btn-save" data-i18n="saveShortcut">保存</button>
+              </div>
             </div>
-          </div>
-        </section>
-      </div>
-
-      <aside class="side-column">
-        <section class="side-card" aria-labelledby="preview-heading">
-          <div class="side-card-head">
-            <h2 id="preview-heading" data-i18n="livePreviewTitle">实时效果预览</h2>
-            <span id="preview-theme-pill" class="mode-pill" data-i18n="themeSystem">跟随系统</span>
+            <p id="status" role="status" aria-live="polite"></p>
           </div>
 
+          <div class="setting-row manager-row">
+            <div class="setting-copy">
+              <span class="setting-title" data-i18n="manageShortcuts">Firefox 快捷键管理</span>
+              <p class="hint" data-i18n="manageShortcutsHint">排查或修改与其他扩展的快捷键冲突</p>
+            </div>
+            <button id="manage-shortcuts" type="button" class="ghost-btn">
+              <span data-i18n="openManager">打开管理页</span>
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5.5 4H12v6.5M12 4 4.5 11.5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="section-block block-preview" aria-labelledby="preview-heading">
+        <div class="group-head">
+          <h2 id="preview-heading" data-i18n="livePreviewTitle">实时效果预览</h2>
+          <span id="preview-theme-pill" class="mode-pill" data-i18n="themeSystem">跟随系统</span>
+        </div>
+        <div class="side-card preview-card">
           <div id="mini-browser" class="mini-browser" data-hide-floating="true" aria-hidden="true">
             <div class="mini-chrome">
               <span class="win-dots"><i></i><i></i><i></i></span>
@@ -142,6 +144,7 @@
                   <span class="vp-line vp-line-title"></span>
                   <span class="vp-line vp-line-long"></span>
                   <span class="vp-line vp-line-mid"></span>
+                  <span class="vp-line vp-line-short"></span>
                 </div>
               </div>
               <div class="mini-selection">
@@ -166,12 +169,14 @@
           </div>
 
           <p id="preview-summary" class="preview-summary" data-i18n="previewSummaryHide">长截与整页拼接时，自动隐藏悬浮顶栏与浮层</p>
-        </section>
+        </div>
+      </aside>
 
-        <section class="side-card" aria-labelledby="tips-heading">
-          <div class="side-card-head">
-            <h2 id="tips-heading" data-i18n="captureShortcutsTitle">截图内快捷按键</h2>
-          </div>
+      <aside class="section-block block-guide" aria-labelledby="tips-heading">
+        <div class="group-head">
+          <h2 id="tips-heading" data-i18n="captureShortcutsTitle">截图内快捷按键</h2>
+        </div>
+        <div class="side-card guide-card">
           <ul class="guide-list">
             <li class="guide-item">
               <span class="guide-icon" aria-hidden="true">
@@ -221,7 +226,7 @@
               </span>
             </li>
           </ul>
-        </section>
+        </div>
       </aside>
     </div>
   </main>

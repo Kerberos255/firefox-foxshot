@@ -102,6 +102,7 @@ const optionsHtml = fs.readFileSync(path.join(root, "options/options.html"), "ut
 const optionsJs = fs.readFileSync(path.join(root, "options/options.js"), "utf8");
 assert.match(optionsHtml, /hideFloatingElements/, "settings toggle for floating elements missing");
 assert.match(optionsJs, /hideFloatingElements/, "settings logic for floating elements missing");
+assert.match(optionsHtml, /sectionAppearance/, "settings appearance section heading missing");
 assert.match(optionsHtml, /theme-switcher/, "settings theme switcher missing");
 assert.match(optionsJs, /uiTheme/, "settings theme preference persistence missing");
 assert.match(captureSource, /createAttributeSubBar/, "secondary annotation attribute sub-bar missing");

@@ -2,7 +2,7 @@
 
 ## 1.4.4
 
-- Redesign the standalone Settings tab into a top-aligned, balanced two-column desktop workspace (`984px`) with Appearance, Capture, and Shortcuts groups on the left, a unified Reset Defaults action in the header, and a live capture preview plus in-capture shortcut guide on the right.
+- Redesign the standalone Settings tab into a flush, balanced two-column desktop workspace (`984px`) with unified external section headers across all five cards (`Appearance`, `Capture`, `Shortcuts`, `Live preview`, and `In-capture shortcuts`), a unified Reset Defaults action in the header, and equal-height row alignment with subtle dividers.
 - Add an interactive live capture preview showing FoxShot's spotlight cutout selection frame, 8 resize handles, size badge, frosted toolbar theme switching, and sticky-header suppression behavior in real time.
 
 ## 1.4.3

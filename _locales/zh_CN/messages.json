@@ -299,6 +299,9 @@
   "settingsReset": {
     "message": "已恢复默认设置"
   },
+  "sectionAppearance": {
+    "message": "外观"
+  },
   "sectionCapture": {
     "message": "捕获行为"
   },

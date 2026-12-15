@@ -67,7 +67,7 @@
     --bg: #111115;
     --bg-glow: radial-gradient(ellipse 780px 320px at 50% -90px, rgb(249 115 22 / 11.5%), transparent 72%);
     --card: #1a1a20;
-    --card-master: #1f1f26;
+    --card-master: #1a1a20;
     --card-side: #17171c;
     --card-border: rgb(255 255 255 / 8%);
     --card-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%), 0 8px 24px rgb(0 0 0 / 26%);
@@ -126,7 +126,7 @@
   --bg: #111115;
   --bg-glow: radial-gradient(ellipse 780px 320px at 50% -90px, rgb(249 115 22 / 11.5%), transparent 72%);
   --card: #1a1a20;
-  --card-master: #1f1f26;
+  --card-master: #1a1a20;
   --card-side: #17171c;
   --card-border: rgb(255 255 255 / 8%);
   --card-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%), 0 8px 24px rgb(0 0 0 / 26%);
@@ -347,32 +347,50 @@ input {
   outline-offset: 2px;
 }
 
-/* Asymmetric Two-Column Workspace */
+/* Flush Two-Column Workspace */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 22px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 326px;
+  gap: 20px 22px;
+  align-items: stretch;
 }
 
-.main-column {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
+.block-appearance {
+  grid-column: 1;
+  grid-row: 1;
 }
 
-.side-column {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-  position: sticky;
-  top: 24px;
+.block-capture {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.block-shortcuts {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.block-preview {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+
+.block-guide {
+  grid-column: 2;
+  grid-row: 3;
 }
 
 /* Section wrapper & heading */
 .section-block {
-  display: grid;
-  gap: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.section-block > .settings-group,
+.section-block > .side-card {
+  flex: 1 1 auto;
 }
 
 .group-head {
@@ -380,7 +398,7 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 20px;
+  min-height: 22px;
   padding: 0 4px;
 }
 
@@ -394,6 +412,8 @@ input {
 
 /* Main Settings Cards */
 .settings-group {
+  display: flex;
+  flex-direction: column;
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 13px;
@@ -405,26 +425,27 @@ input {
   background: var(--card-master);
 }
 
-.master-row {
-  padding: 18px 18px;
-}
-
 .setting-row {
   position: relative;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 17px 18px;
+  padding: 16px 16px;
   transition: background-color 120ms ease;
+}
+
+.master-row {
+  padding: 16px 16px;
 }
 
 .setting-row + .setting-row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 18px;
-  right: 18px;
+  left: 16px;
+  right: 16px;
   height: 1px;
   background: var(--divider);
   pointer-events: none;
@@ -445,15 +466,15 @@ input {
 
 .setting-title {
   display: block;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
   line-height: 1.35;
 }
 
 .hint {
-  margin: 3px 0 0;
-  font-size: 12.5px;
+  margin: 2px 0 0;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.45;
 }
@@ -574,7 +595,10 @@ input {
 
 /* Shortcut Row */
 .shortcut-section {
-  display: block;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0;
 }
 
 .shortcut-main {
@@ -684,32 +708,20 @@ input[type="text"]:focus-visible {
   border: 1px solid var(--card-border);
   border-radius: 13px;
   box-shadow: var(--card-shadow);
-  padding: 13px 15px;
-  display: grid;
-  gap: 10px;
-}
-
-.side-card-head {
+  padding: 16px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.side-card-head h2 {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--text);
+  flex-direction: column;
+  gap: 12px;
 }
 
 .mode-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 1px 8px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.5;
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid var(--accent-border);
@@ -718,6 +730,9 @@ input[type="text"]:focus-visible {
 
 /* Mini Live Capture Preview */
 .mini-browser {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   border-radius: 10px;
   border: 1px solid var(--card-border);
   background: var(--mini-bg);
@@ -757,15 +772,16 @@ input[type="text"]:focus-visible {
 
 .mini-viewport {
   position: relative;
-  height: 92px;
+  flex: 1 1 auto;
+  min-height: 106px;
   background: var(--mini-vp);
   overflow: hidden;
 }
 
 .mini-page {
-  padding: 4px 10px 6px;
+  padding: 5px 10px 6px;
   display: grid;
-  gap: 17px;
+  gap: 20px;
 }
 
 .mini-sticky {
@@ -816,9 +832,9 @@ input[type="text"]:focus-visible {
 }
 
 .mini-content {
-  padding: 3px 15px 0;
+  padding: 4px 15px 0;
   display: grid;
-  gap: 5px;
+  gap: 6.5px;
 }
 
 .vp-line {
@@ -839,13 +855,17 @@ input[type="text"]:focus-visible {
 }
 
 .vp-line-mid {
-  width: 60%;
+  width: 64%;
+}
+
+.vp-line-short {
+  width: 42%;
 }
 
 /* Real FoxShot capture frame: solid orange square border + clear interior + dimmed outer mask */
 .mini-selection {
   position: absolute;
-  top: 30px;
+  top: 32px;
   left: 18px;
   right: 18px;
   bottom: 20px;
@@ -931,23 +951,42 @@ input[type="text"]:focus-visible {
   margin: 0;
   font-size: 12px;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 /* Quick Shortcuts Guide Card */
+.guide-card {
+  padding: 0;
+}
+
 .guide-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .guide-item {
+  position: relative;
+  flex: 1 1 0;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
+  padding: 7px 16px;
   min-width: 0;
+}
+
+.guide-item + .guide-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--divider);
+  pointer-events: none;
 }
 
 .guide-icon {
@@ -1022,8 +1061,13 @@ input[type="text"]:focus-visible {
     gap: 18px;
   }
 
-  .side-column {
-    position: static;
+  .block-appearance,
+  .block-capture,
+  .block-shortcuts,
+  .block-preview,
+  .block-guide {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 
@@ -1033,7 +1077,8 @@ input[type="text"]:focus-visible {
     gap: 18px;
   }
 
-  .setting-row {
+  .setting-row,
+  .master-row {
     padding: 13px 14px;
   }
 

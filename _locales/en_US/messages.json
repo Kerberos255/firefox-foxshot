@@ -273,7 +273,7 @@
     "message": "Scrolling capture failed: $1"
   },
   "themeLabel": {
-    "message": "Appearance"
+    "message": "Theme"
   },
   "themeHint": {
     "message": "Popup, toolbar, preview, and settings"
@@ -298,6 +298,9 @@
   },
   "settingsReset": {
     "message": "Defaults restored"
+  },
+  "sectionAppearance": {
+    "message": "Appearance"
   },
   "sectionCapture": {
     "message": "Capture"
