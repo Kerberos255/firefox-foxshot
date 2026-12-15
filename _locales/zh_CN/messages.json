@@ -59,9 +59,6 @@
   "shortcutSaved": {
     "message": "快捷键已保存；若按下仍触发别的扩展，请换一个组合键。"
   },
-  "shortcutReset": {
-    "message": "已恢复默认 Alt+Shift+A。"
-  },
   "shortcutSaveFailed": {
     "message": "无法保存快捷键："
   },
@@ -299,11 +296,35 @@
   "settingsSaved": {
     "message": "已保存"
   },
+  "settingsReset": {
+    "message": "已恢复默认设置"
+  },
+  "sectionCapture": {
+    "message": "捕获行为"
+  },
+  "sectionShortcuts": {
+    "message": "快捷键"
+  },
+  "manageShortcutsHint": {
+    "message": "排查或修改与其他扩展的快捷键冲突"
+  },
+  "openManager": {
+    "message": "打开管理页"
+  },
+  "livePreviewTitle": {
+    "message": "实时效果预览"
+  },
+  "previewSummaryHide": {
+    "message": "长截与整页拼接时，自动隐藏悬浮顶栏与浮层"
+  },
+  "previewSummaryKeep": {
+    "message": "长截与整页拼接时，保留网页原有悬浮顶栏"
+  },
   "captureShortcutsTitle": {
     "message": "截图内快捷按键"
   },
   "tipCopy": {
-    "message": "复制截图"
+    "message": "复制 / 完成"
   },
   "tipSave": {
     "message": "保存 PNG"
@@ -313,9 +334,6 @@
   },
   "tipCancel": {
     "message": "取消截图"
-  },
-  "privacyNote": {
-    "message": "所有截图与标注均在本地完成，不上传任何数据"
   },
   "capSizeSmall": {
     "message": "细"

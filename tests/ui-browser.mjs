@@ -71,7 +71,7 @@ try {
         window.__calls.push(type+':'+(mode||''));
         if(type==='foxshot.startMode')return new Promise(resolve=>{window.__resolveStart=resolve});
         return {ok:true};
-      },openOptionsPage:async()=>{window.__calls.push('options')},getManifest:()=>({version:'1.4.3'})},
+      },openOptionsPage:async()=>{window.__calls.push('options')},getManifest:()=>({version:'1.4.4'})},
       storage:{
         local:{get:async defaults=>({...defaults,...window.__storage}),set:async data=>{Object.assign(window.__storage,data);window.__calls.push('store')}},
         onChanged:{addListener:fn=>{window.__storageListeners.push(fn)}}
@@ -125,14 +125,15 @@ try {
     await load('/options/options.html',dark);
     await until(async()=>await evaluate("document.querySelector('#hideFloatingElements').checked"));
     const rows=await evaluate("Array.from(document.querySelectorAll('.setting-row')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.left,r.right]})");
-    assert.equal(rows.length,3);
+    assert.equal(rows.length,4);
     assert.ok(rows.every(([width,left,right])=>width>=280&&left>=0&&right<=950));
     assert.equal(await evaluate("document.documentElement.lang"),'en-US');
     assert.equal(await evaluate("document.title"),'FoxShot · Settings');
-    assert.equal(await evaluate("document.querySelector('#app-version').textContent"),'v1.4.3');
-    assert.equal(await evaluate("document.querySelectorAll('.tip-item').length"),4);
-    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),dark?'rgb(17, 18, 23)':'rgb(246, 247, 249)');
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),dark?'rgb(24, 26, 33)':'rgb(255, 255, 255)');
+    assert.equal(await evaluate("document.querySelector('#app-version').textContent"),'v1.4.4');
+    assert.equal(await evaluate("document.querySelectorAll('.guide-item').length"),4);
+    assert.equal(await evaluate("document.querySelector('#mini-browser').dataset.hideFloating"),'true');
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),dark?'rgb(17, 17, 21)':'rgb(244, 244, 247)');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-group:not(.master-card)")).backgroundColor'),dark?'rgb(26, 26, 32)':'rgb(255, 255, 255)');
     await shot('options-'+(dark?'dark':'light'));
     // Clicking already-active theme option must be a no-op (no toast, no storage write)
     const storesBeforeNoop = await evaluate("window.__calls.filter(x=>x==='store').length");
@@ -151,17 +152,19 @@ try {
       await until(async()=>await evaluate(`window.__storage.uiTheme==='${opposite}'`));
     }
     assert.equal(await evaluate('document.documentElement.dataset.theme'),opposite);
-    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),opposite==='dark'?'rgb(17, 18, 23)':'rgb(246, 247, 249)');
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-card")).backgroundColor'),opposite==='dark'?'rgb(24, 26, 33)':'rgb(255, 255, 255)');
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),opposite==='dark'?'rgb(17, 17, 21)':'rgb(244, 244, 247)');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".settings-group:not(.master-card)")).backgroundColor'),opposite==='dark'?'rgb(26, 26, 32)':'rgb(255, 255, 255)');
     assert.equal(await evaluate("document.querySelector('#save-toast').classList.contains('is-visible')"),true);
     await evaluate("document.querySelector('[data-theme-value=\"system\"]').click()");
     await until(async()=>await evaluate("window.__storage.uiTheme==='system'"));
     assert.equal(await evaluate('document.documentElement.dataset.theme'),undefined);
     await evaluate("document.querySelector('#hideFloatingElements').click()");
     await until(async()=>await evaluate('window.__storage.hideFloatingElements===false'));
-    // Cross-tab storage sync restores toggle state
+    assert.equal(await evaluate("document.querySelector('#mini-browser').dataset.hideFloating"),'false');
+    // Cross-tab storage sync restores toggle state and live preview
     await evaluate("for(const fn of window.__storageListeners) fn({hideFloatingElements:{newValue:true}},'local')");
     assert.equal(await evaluate("document.querySelector('#hideFloatingElements').checked"),true);
+    assert.equal(await evaluate("document.querySelector('#mini-browser').dataset.hideFloating"),'true');
     await evaluate("document.querySelector('#hideFloatingElements').click()");
     await until(async()=>await evaluate('window.__storage.hideFloatingElements===false'));
     assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),false);
@@ -173,9 +176,10 @@ try {
     assert.equal(await evaluate("document.querySelector('#save').classList.contains('is-dirty')"),false);
     await evaluate("document.querySelector('#reset').click()");
     await until(async()=>await evaluate("window.__shortcut==='Alt+Shift+A'"));
+    assert.equal(await evaluate("document.querySelector('#hideFloatingElements').checked"),true);
+    assert.equal(await evaluate("document.querySelector('#mini-browser').dataset.hideFloating"),'true');
     await evaluate("document.querySelector('#manage-shortcuts').click()");
     await until(async()=>await evaluate("window.__calls.includes('shortcut-settings')"));
-    assert.equal(await evaluate("document.querySelector('.switch input').checked"),false);
     console.log('PASS options UI',dark?'dark':'light');
   }
 

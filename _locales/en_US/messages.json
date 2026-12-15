@@ -59,9 +59,6 @@
   "shortcutSaved": {
     "message": "Shortcut saved. If another extension still fires, choose another combination."
   },
-  "shortcutReset": {
-    "message": "Reset to the default Alt+Shift+A."
-  },
   "shortcutSaveFailed": {
     "message": "Could not save shortcut:"
   },
@@ -299,11 +296,35 @@
   "settingsSaved": {
     "message": "Saved"
   },
+  "settingsReset": {
+    "message": "Defaults restored"
+  },
+  "sectionCapture": {
+    "message": "Capture"
+  },
+  "sectionShortcuts": {
+    "message": "Shortcuts"
+  },
+  "manageShortcutsHint": {
+    "message": "Check or resolve conflicts with other extensions"
+  },
+  "openManager": {
+    "message": "Open manager"
+  },
+  "livePreviewTitle": {
+    "message": "Live preview"
+  },
+  "previewSummaryHide": {
+    "message": "Sticky bars hide during stitched captures"
+  },
+  "previewSummaryKeep": {
+    "message": "Sticky bars stay visible during stitched captures"
+  },
   "captureShortcutsTitle": {
     "message": "In-capture shortcuts"
   },
   "tipCopy": {
-    "message": "Copy capture"
+    "message": "Copy / Finish"
   },
   "tipSave": {
     "message": "Save PNG"
@@ -313,9 +334,6 @@
   },
   "tipCancel": {
     "message": "Cancel"
-  },
-  "privacyNote": {
-    "message": "All captures and annotations stay local on your device."
   },
   "capSizeSmall": {
     "message": "Thin"

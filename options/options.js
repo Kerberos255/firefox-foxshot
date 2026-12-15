@@ -32,14 +32,18 @@ const saveToast = document.getElementById("save-toast");
 const hideFloatingInput = document.getElementById("hideFloatingElements");
 const themeSwitcher = document.getElementById("theme-switcher");
 const themeButtons = [...document.querySelectorAll("#theme-switcher button[data-theme-value]")];
+const miniBrowser = document.getElementById("mini-browser");
+const previewThemePill = document.getElementById("preview-theme-pill");
+const previewSummary = document.getElementById("preview-summary");
 let savedShortcut = "";
 let toastTimer = null;
 
 const themeLabel = browser.i18n.getMessage("themeLabel");
 if (themeSwitcher && themeLabel) themeSwitcher.setAttribute("aria-label", themeLabel);
 
-function flashSavedToast() {
+function flashSavedToast(messageKey = "settingsSaved") {
   if (!saveToast) return;
+  saveToast.textContent = browser.i18n.getMessage(messageKey) || (messageKey === "settingsReset" ? "已恢复默认设置" : "已保存");
   saveToast.classList.add("is-visible");
   saveToast.setAttribute("aria-hidden", "false");
   clearTimeout(toastTimer);
@@ -58,6 +62,24 @@ function normalizeTheme(value) {
   return value === "light" || value === "dark" ? value : "system";
 }
 
+function syncPreview() {
+  const theme = normalizeTheme(document.documentElement.dataset.theme);
+  const hideFloating = hideFloatingInput ? hideFloatingInput.checked : true;
+  if (miniBrowser) miniBrowser.dataset.hideFloating = hideFloating ? "true" : "false";
+  if (previewThemePill) {
+    const pillKey = theme === "light" ? "themeLight" : theme === "dark" ? "themeDark" : "themeSystem";
+    const fallback = theme === "light" ? "浅色" : theme === "dark" ? "深色" : "跟随系统";
+    previewThemePill.textContent = browser.i18n.getMessage(pillKey) || fallback;
+  }
+  if (previewSummary) {
+    const key = hideFloating ? "previewSummaryHide" : "previewSummaryKeep";
+    const fallback = hideFloating
+      ? "长截与整页拼接时，自动隐藏悬浮顶栏与浮层"
+      : "长截与整页拼接时，保留网页原有悬浮顶栏";
+    previewSummary.textContent = browser.i18n.getMessage(key) || fallback;
+  }
+}
+
 function applyThemePreference(theme) {
   const normalized = normalizeTheme(theme);
   if (normalized === "light" || normalized === "dark") {
@@ -70,6 +92,7 @@ function applyThemePreference(theme) {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-checked", active ? "true" : "false");
   }
+  syncPreview();
 }
 
 async function selectTheme(theme) {
@@ -91,6 +114,7 @@ async function loadCaptureSettings() {
 }
 
 hideFloatingInput?.addEventListener("change", async () => {
+  syncPreview();
   await browser.storage.local.set({ hideFloatingElements: hideFloatingInput.checked });
   flashSavedToast();
 });
@@ -117,6 +141,7 @@ browser.storage?.onChanged?.addListener?.((changes, area) => {
   if (changes.uiTheme) applyThemePreference(changes.uiTheme.newValue);
   if (changes.hideFloatingElements && hideFloatingInput) {
     hideFloatingInput.checked = changes.hideFloatingElements.newValue !== false;
+    syncPreview();
   }
 });
 
@@ -219,14 +244,21 @@ document.getElementById("manage-shortcuts")?.addEventListener("click", async () 
 
 document.getElementById("reset").addEventListener("click", async () => {
   try {
+    hideFloatingInput.checked = true;
+    applyThemePreference("system");
     if (browser.commands.reset) await browser.commands.reset(COMMAND);
     await browser.commands.update({ name: COMMAND, shortcut: DEFAULT_SHORTCUT });
-    await browser.storage.local.set({ shortcutInitialized: true, shortcutDefaultVersion: 2 });
+    await browser.storage.local.set({
+      hideFloatingElements: true,
+      uiTheme: "system",
+      shortcutInitialized: true,
+      shortcutDefaultVersion: 2
+    });
     const actual = await loadShortcut();
     if (!actual) setStatus(browser.i18n.getMessage("shortcutConflict"), true);
     else {
-      setStatus(browser.i18n.getMessage("shortcutReset"));
-      flashSavedToast();
+      setStatus("");
+      flashSavedToast("settingsReset");
     }
   } catch (error) {
     setStatus(`${browser.i18n.getMessage("shortcutSaveFailed")} ${error?.message || error}`, true);
