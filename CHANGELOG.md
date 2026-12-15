@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.4
+
+- Redesign the standalone Settings tab into a top-aligned, balanced two-column desktop workspace (`984px`) with Appearance, Capture, and Shortcuts groups on the left, a unified Reset Defaults action in the header, and a live capture preview plus in-capture shortcut guide on the right.
+- Add an interactive live capture preview showing FoxShot's spotlight cutout selection frame, 8 resize handles, size badge, frosted toolbar theme switching, and sticky-header suppression behavior in real time.
+
 ## 1.4.3
 
 - Open FoxShot Settings in a dedicated standalone tab (`open_in_tab: true`) instead of embedding inside Firefox `about:addons`, eliminating the forced dark canvas frame behind transparent embedded options pages and enabling instant full-page light/dark theme switching.
